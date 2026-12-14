@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import jsQR from 'jsqr';
 import { ESCAPE_CLUES, escapeView, isEscapeManager } from '../shared/escape.js';
 import { listEscapeProgress, loadEscapeProgress, resetEscapeProgress, updateEscapeProgress } from '../server/escape.js';
+import { ESCAPE_HINTS, remainingEscapeHints } from '../src/data/escapeHints.js';
 
 // Read PNGs with the PNG decoder used by our declared qrcode generator dependency.
 const { PNG } = createRequire(import.meta.resolve('qrcode'))('pngjs');
@@ -170,4 +171,36 @@ test('manager resets only the selected account and stale scans or confirmations 
   assert.equal((await updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[0].token, round: 1 })).progress.found, 1);
   db.records.set('users/manager', { loginId: 'jooncode', status: 'deleting' });
   await assert.rejects(resetEscapeProgress(db, 'alice', 'manager'), { status: 403 });
+});
+
+test('status always includes jooncode first with their saved progress and no duplicate row', async () => {
+  const db = memoryDatabase();
+  const manager = { uid: 'manager', profile: { loginId: 'jooncode', name: '게임 관리자', status: 'active' } };
+  db.records.set('users/alice', { loginId: 'alice', name: '앨리스', status: 'active' });
+  await updateEscapeProgress(db, manager.uid, { action: 'scan', code: ESCAPE_CLUES[1].token, round: 0 });
+  let result = await listEscapeProgress(db, manager);
+  assert.equal(result.accounts[0].loginId, 'jooncode');
+  assert.equal(result.accounts[0].progress.digits.join(''), '?3??');
+  assert.equal(result.accounts.length, 2);
+  db.records.set('users/manager', manager.profile);
+  result = await listEscapeProgress(db, manager);
+  assert.equal(result.accounts[0].uid, manager.uid);
+  assert.equal(result.accounts.filter(({ uid }) => uid === manager.uid).length, 1);
+  await resetEscapeProgress(db, manager.uid, manager.uid);
+  assert.equal((await listEscapeProgress(db, manager)).accounts[0].progress.digits.join(''), '????');
+});
+
+test('each of the four hint images is tied to one digit and disappears only when that digit is found', () => {
+  assert.equal(ESCAPE_HINTS.length, 4);
+  assert.deepEqual(new Set(ESCAPE_HINTS.map(({ clueId }) => clueId)), new Set(ESCAPE_CLUES.map(({ id }) => id)));
+  assert.equal(remainingEscapeHints(['?', '?', '?', '?']).length, 4);
+  assert.deepEqual(remainingEscapeHints(['?', '?', '7', '?']).map(({ clueId }) => clueId), ['forest', 'meadow', 'doorway']);
+  assert.deepEqual(remainingEscapeHints(['?', '3', '7', '1']).map(({ clueId }) => clueId), ['forest']);
+  assert.deepEqual(remainingEscapeHints(['6', '3', '7', '1']), []);
+  for (let mask = 0; mask < 16; mask++) {
+    const opened = ESCAPE_CLUES.filter((_, index) => mask & (1 << index)).map(({ id }) => id);
+    const remaining = remainingEscapeHints(escapeView({ opened }).digits);
+    assert.equal(remaining.length, 4 - opened.length);
+    for (const hint of remaining) assert.equal(opened.includes(hint.clueId), false);
+  }
 });

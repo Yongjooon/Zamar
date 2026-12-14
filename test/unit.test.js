@@ -65,6 +65,21 @@ test('renders before the selected week or its entries have loaded', async () => 
     for (const profile of [undefined, { loginId: 'other', status: 'active', role: 'admin' }, { loginId: 'jooncode', status: 'deleting' }]) {
       assert.doesNotMatch(landing(profile), />현황<\/button>/);
     }
+    const { default: EscapePlayPage } = await server.ssrLoadModule('/src/pages/EscapePlayPage.jsx');
+    const game = renderToStaticMarkup(createElement(EscapePlayPage));
+    assert.match(game, />힌트<\/button>/);
+    assert.ok(game.indexOf('>힌트</button>') < game.indexOf('발견한 숫자:'));
+    const { default: EscapeHints } = await server.ssrLoadModule('/src/components/EscapeHints.jsx');
+    const hints = (digits) => renderToStaticMarkup(createElement(EscapeHints, { digits, onClose() {} }));
+    const full = hints(['?', '?', '?', '?']);
+    assert.match(full, />1 \/ 4<\/p>/);
+    assert.match(full, /힌트 이미지 준비 중/);
+    assert.match(full, /aria-label="이전 힌트"/);
+    assert.match(full, /aria-label="다음 힌트"/);
+    const last = hints(['6', '3', '?', '1']);
+    assert.match(last, />1 \/ 1<\/p>/);
+    assert.match(last, /aria-label="다음 힌트" disabled=""/);
+    assert.match(hints(['6', '3', '7', '1']), /모든 숫자를 찾았습니다/);
   } finally {
     await server.close();
   }

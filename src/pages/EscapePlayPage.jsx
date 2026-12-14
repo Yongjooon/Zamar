@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
 import QrCamera from '../components/QrCamera.jsx';
+import EscapeHints from '../components/EscapeHints.jsx';
 import { apiRequest } from '../lib/session.js';
 
 const scenes = [
@@ -14,6 +15,7 @@ const scenes = [
 
 export default function EscapePlayPage() {
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [hintRound, setHintRound] = useState(null);
   const [progress, setProgress] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -83,6 +85,7 @@ export default function EscapePlayPage() {
     <main className="escapePage escapePlayPage" aria-label="자마르 방탈출 게임">
       <a className="escapeBack" href="#/escape">← 처음으로</a>
       <div className="escapeGame">
+        <button className="escapeHintButton" type="button" disabled={!progress || busy || progress.complete} onClick={() => setHintRound(round)}>힌트</button>
         <div className="escapeCode" role="group" aria-label={'발견한 숫자: ' + digits.join(' ')}>
           {digits.map((digit, index) => <span key={index} className={digit !== '?' ? 'isRevealed' : undefined} aria-hidden="true">{digit}</span>)}
         </div>
@@ -101,6 +104,7 @@ export default function EscapePlayPage() {
           refresh().catch((error) => setError(error.message));
         }}>다시 불러오기</button>}
       </div>
+      {progress && !progress.complete && hintRound === round && <EscapeHints digits={digits} onClose={() => setHintRound(null)} />}
       {cameraOpen && !progress?.complete && <QrCamera onClose={() => setCameraOpen(false)} onResult={onResult} />}
       {progress?.complete && !progress.acknowledged && (
         <Modal title={rewardNotice ? '선물을 받으세요!' : '축하합니다!'} className="escapeComplete" dismissible={false} showCloseButton={false}>

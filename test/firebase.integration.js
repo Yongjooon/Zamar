@@ -157,6 +157,10 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
       const managerToken = await managerUser.getIdToken();
       const status = await request(escapeAdmin, 'GET', null, managerToken);
       assert.equal(status.status, 200);
+      assert.equal(status.result.accounts[0].uid, gameManager.uid);
+      assert.equal(status.result.accounts[0].loginId, 'jooncode');
+      assert.equal(status.result.accounts.filter(({ uid }) => uid === gameManager.uid).length, 1);
+      assert.equal(status.result.accounts[0].progress.digits.join(''), '????');
       assert.deepEqual(status.result.accounts.find(({ uid }) => uid === user.uid).progress, confirmed.result.progress);
       assert.equal(status.result.accounts.find(({ uid }) => uid === adminUser.uid).progress.found, 0);
       assert.equal((await request(escapeAdmin, 'POST', { action: 'reset', uid: '../bad' }, managerToken)).status, 400);

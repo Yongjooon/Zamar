@@ -470,6 +470,16 @@
 .escapeStatusRow > button { padding-inline: 10px; }
 .escapePlayPage { padding: 100px max(20px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
 .escapeGame { display: grid; justify-items: center; gap: 26px; width: min(100%, 700px); }
+.escapeHintButton { min-height: var(--tap); padding: 10px 24px; border: 1px solid #526e5a; border-radius: 999px; color: #c9e8d3; }
+.escapeHintButton:hover { background: #253e2e; border-color: #8bcea3; }
+.escapeHints { width: min(640px, calc(100% - 32px)); }
+.escapeHintCarousel { display: grid; gap: 16px; min-width: 0; text-align: center; border-radius: 12px; }
+.escapeHintViewport { display: grid; place-items: center; height: min(48dvh, 380px); width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--background); touch-action: pan-y; }
+.escapeHintImage { display: block; width: 100%; height: 100%; object-fit: contain; }
+.escapeHintPlaceholder { display: grid; justify-items: center; gap: 14px; padding: 24px; color: var(--muted); }
+.escapeHintPlaceholder > span { display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 50%; font-size: 32px; }
+.escapeHintControls { display: flex; align-items: center; justify-content: center; gap: 24px; }
+.escapeHintControls p { min-width: 60px; font-variant-numeric: tabular-nums; }
 .escapeCode { display: flex; justify-content: center; gap: clamp(12px, 4vw, 20px); }
 .escapeCode > span { display: grid; place-items: center; width: clamp(48px, 13vw, 68px); height: clamp(60px, 16vw, 80px); border: 1px solid #526e5a; border-radius: 14px; background: #19251e; color: #d7eddf; font: 500 clamp(30px, 7vw, 42px)/1 Georgia, serif; box-shadow: 0 4px 20px rgba(0, 0, 0, .15); }
 .escapeCode > .isRevealed { border-color: #a4dfb8; color: #c9eed6; background: #253e2e; }

@@ -66,7 +66,7 @@ export default function EscapeStatus({ onClose }) {
       <div className="escapeStatusList" aria-busy={busy || Boolean(resetUid)}>
         {accounts?.map((account) => (
           <div className="escapeStatusRow" key={account.uid}>
-            <div className="escapeStatusIdentity"><strong>{account.name}</strong><span className="weekHint">{account.loginId}</span></div>
+            <div className="escapeStatusIdentity"><strong>{account.name}</strong><span className="weekHint">{account.loginId}{account.loginId === 'jooncode' ? ' · 게임 관리자' : ''}</span></div>
             <div className="escapeStatusProgress">
               <strong className="escapeStatusDigits" aria-label={'발견한 숫자: ' + account.progress.digits.join(' ')}>{account.progress.digits.join('')}</strong>
               <span className="weekHint">{account.progress.found} / 4{account.progress.complete ? ' · 클리어' : ''}</span>

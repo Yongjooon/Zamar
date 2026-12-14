@@ -6,18 +6,25 @@ export async function loadEscapeProgress(db, uid) {
   return { progress: escapeView((await db.collection('escapeProgress').doc(uid).get()).data()) };
 }
 
-export async function listEscapeProgress(db) {
+export async function listEscapeProgress(db, manager) {
   const [users, progress] = await Promise.all([
     db.collection('users').where('status', '==', 'active').select('loginId', 'name').get(),
     db.collection('escapeProgress').select('round', 'opened', 'acknowledged').get(),
   ]);
   const saved = new Map(progress.docs.map((entry) => [entry.id, entry.data()]));
-  const accounts = users.docs.map((entry) => ({
-    uid: entry.id,
-    loginId: entry.data().loginId,
-    name: entry.data().name,
-    progress: escapeView(saved.get(entry.id)),
-  })).sort((first, second) => first.loginId.localeCompare(second.loginId));
+  const profiles = new Map(users.docs.map((entry) => [entry.id, entry.data()]));
+  // Always include the authenticated manager, even if absent from the list query.
+  if (manager && isEscapeManager(manager.profile)) profiles.set(manager.uid, manager.profile);
+  const accounts = [...profiles].map(([uid, profile]) => ({
+    uid,
+    loginId: profile.loginId,
+    name: profile.name,
+    progress: escapeView(saved.get(uid)),
+  })).sort((first, second) => {
+    if (first.uid === manager?.uid) return -1;
+    if (second.uid === manager?.uid) return 1;
+    return first.loginId.localeCompare(second.loginId);
+  });
   return { accounts };
 }
 
