@@ -193,6 +193,10 @@ test('status always includes jooncode first with their saved progress and no dup
 test('each of the four hint images is tied to one digit and disappears only when that digit is found', () => {
   assert.equal(ESCAPE_HINTS.length, 4);
   assert.deepEqual(new Set(ESCAPE_HINTS.map(({ clueId }) => clueId)), new Set(ESCAPE_CLUES.map(({ id }) => id)));
+  for (const hint of ESCAPE_HINTS) {
+    const frame = PNG.sync.read(readFileSync(new URL('../public' + hint.src, import.meta.url)));
+    assert.ok(frame.width > 0 && frame.height > 0);
+  }
   assert.equal(remainingEscapeHints(['?', '?', '?', '?']).length, 4);
   assert.deepEqual(remainingEscapeHints(['?', '?', '7', '?']).map(({ clueId }) => clueId), ['forest', 'meadow', 'doorway']);
   assert.deepEqual(remainingEscapeHints(['?', '3', '7', '1']).map(({ clueId }) => clueId), ['forest']);

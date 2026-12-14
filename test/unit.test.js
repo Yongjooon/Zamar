@@ -73,11 +73,14 @@ test('renders before the selected week or its entries have loaded', async () => 
     const hints = (digits) => renderToStaticMarkup(createElement(EscapeHints, { digits, onClose() {} }));
     const full = hints(['?', '?', '?', '?']);
     assert.match(full, />1 \/ 4<\/p>/);
-    assert.match(full, /힌트 이미지 준비 중/);
+    assert.match(full, /src="\/escape-hint-1\.png"/);
+    assert.doesNotMatch(full, /힌트 이미지 준비 중/);
     assert.match(full, /aria-label="이전 힌트"/);
     assert.match(full, /aria-label="다음 힌트"/);
     const last = hints(['6', '3', '?', '1']);
     assert.match(last, />1 \/ 1<\/p>/);
+    assert.match(last, /src="\/escape-hint-3\.png"/);
+    assert.doesNotMatch(last, /src="\/escape-hint-[124]\.png"/);
     assert.match(last, /aria-label="다음 힌트" disabled=""/);
     assert.match(hints(['6', '3', '7', '1']), /모든 숫자를 찾았습니다/);
   } finally {
