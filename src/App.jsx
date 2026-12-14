@@ -129,7 +129,7 @@ function TeamApp({ profile, requestedRoute, theme, onToggleTheme }) {
 
   const weeklyPage = route === 'positions' || route === 'setlist';
   const needsTeam = weeklyPage || route === 'admin';
-  if (route === 'escape') return <EscapePage />;
+  if (route === 'escape') return <EscapePage profile={profile} />;
   if (route === 'escapePlay') return <EscapePlayPage />;
 
   const { title, description } = pages[route];

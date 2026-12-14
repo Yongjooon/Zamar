@@ -457,6 +457,17 @@
 .escapeMessage p { color: #adbfaf; font-size: clamp(14px, 2.5vw, 18px); letter-spacing: .22em; }
 .escapeStart { justify-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 20px; min-height: 50px; padding: 12px 28px; border: 1px solid #526e5a; border-radius: 999px; color: #c9e8d3; font-size: 18px; letter-spacing: .14em; transition: background-color 150ms, border-color 150ms; }
 .escapeStart:hover { background: #253e2e; border-color: #8bcea3; }
+.escapeStatusButton { justify-self: center; min-height: var(--tap); padding: 10px 24px; border: 1px solid #526e5a; border-radius: 999px; color: #c9e8d3; }
+.escapeStatusButton:hover { background: #253e2e; border-color: #8bcea3; }
+.escapeStatus { width: min(720px, calc(100% - 32px)); text-align: left; }
+.escapeStatusToolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.escapeStatusList { display: grid; gap: 12px; }
+.escapeStatusRow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.escapeStatusIdentity, .escapeStatusProgress { display: grid; gap: 6px; }
+.escapeStatusIdentity { overflow-wrap: anywhere; }
+.escapeStatusProgress { text-align: center; }
+.escapeStatusDigits { font: 600 clamp(20px, 5vw, 28px)/1.2 monospace; letter-spacing: .08em; }
+.escapeStatusRow > button { padding-inline: 10px; }
 .escapePlayPage { padding: 100px max(20px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
 .escapeGame { display: grid; justify-items: center; gap: 26px; width: min(100%, 700px); }
 .escapeCode { display: flex; justify-content: center; gap: clamp(12px, 4vw, 20px); }
@@ -466,7 +477,10 @@
 .escapeCompleteMessage { display: grid; justify-items: center; gap: 18px; padding: 14px 0; text-align: center; line-height: 1.6; }
 .escapeCompleteMessage > svg { width: 50px; height: 50px; padding: 10px; border-radius: 50%; color: #a4dfb8; background: #253e2e; }
 .escapeCompleteMessage > strong { font-size: 34px; letter-spacing: .25em; padding-left: .25em; color: #a4dfb8; }
-.escapePath { display: block; width: 100%; height: auto; border: 1px solid #32483a; border-radius: 20px; }
+.escapeScene { position: relative; width: 100%; overflow: hidden; border: 1px solid #32483a; border-radius: 20px; }
+.escapeScene.isComplete { border-color: #d8bc70; box-shadow: 0 0 36px rgba(246, 212, 132, .18); }
+.escapePath { display: block; width: 100%; height: auto; }
+.escapeClear { position: absolute; inset: auto 0 0; padding: 32px 16px 20px; background: linear-gradient(transparent, rgba(16, 24, 20, .85)); color: #fff0bd; font-size: clamp(28px, 8vw, 48px); font-weight: 800; letter-spacing: .18em; text-indent: .18em; text-shadow: 0 0 24px rgba(255, 224, 149, .75); }
 .escapeCapture { display: inline-flex; justify-content: center; align-items: center; gap: 10px; min-height: 54px; width: min(100%, 260px); padding: 14px 24px; border: 1px solid #8bcea3; border-radius: 14px; background: #a4dfb8; color: #101814; font-size: 16px; font-weight: 750; transition: background-color 150ms; }
 .escapeCapture:hover { background: #c9eed6; }
 .escapeScanResult { display: grid; gap: 10px; width: 100%; padding: 18px; border: 1px solid #32483a; border-radius: 14px; background: #19251e; color: #c9e8d3; text-align: left; }

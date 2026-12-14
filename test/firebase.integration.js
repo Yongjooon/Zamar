@@ -15,6 +15,7 @@ import {
 import accounts from '../api/accounts.js';
 import board from '../api/board.js';
 import escape from '../api/escape.js';
+import escapeAdmin from '../api/escape-admin.js';
 import retention from '../api/retention.js';
 import { provisionAccount } from '../server/accounts.js';
 import { getFirebaseAdmin } from '../server/firebase-admin.js';
@@ -110,7 +111,7 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     const token = await user.getIdToken();
     assert.equal((await request(escape, 'GET')).status, 401);
     assert.equal((await request(escape, 'POST', { action: 'scan', code: '6371', round: 0 }, token)).status, 400);
-    assert.equal((await request(escape, 'POST', { action: 'reset', round: 0 }, token)).status, 409);
+    assert.equal((await request(escape, 'POST', { action: 'acknowledge', round: 0 }, token)).status, 409);
     const scan = (index, round = 0) => request(escape, 'POST', { action: 'scan', code: ESCAPE_CLUES[index].token, round, uid: adminUser.uid }, token);
     assert.deepEqual((await scan(1)).result.progress.digits, ['?', '3', '?', '?']);
     assert.equal((await scan(1)).result.alreadyFound, true);
@@ -133,12 +134,49 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     assert.equal(finished.complete, true);
     assert.equal(finished.digits.join(''), '6371');
     assert.equal((await request(escape, 'GET', null, token)).result.progress.complete, true);
-    const reset = await request(escape, 'POST', { action: 'reset', round: 0 }, token);
-    assert.equal(reset.result.progress.round, 1);
-    assert.deepEqual(reset.result.progress.digits, ['?', '?', '?', '?']);
-    assert.equal((await scan(0)).status, 409);
-    assert.equal((await request(escape, 'POST', { action: 'reset', round: 0 }, token)).status, 409);
-    assert.equal((await scan(0, 1)).status, 200);
+    const confirmed = await request(escape, 'POST', { action: 'acknowledge', round: 0, uid: adminUser.uid }, token);
+    assert.equal(confirmed.result.progress.round, 0);
+    assert.deepEqual(confirmed.result.progress.digits, ['6', '3', '7', '1']);
+    assert.equal(confirmed.result.progress.acknowledged, true);
+    assert.deepEqual((await request(escape, 'GET', null, token)).result.progress, confirmed.result.progress);
+    assert.equal((await request(escape, 'GET', null, adminToken)).result.progress.acknowledged, false);
+    assert.deepEqual((await request(escape, 'POST', { action: 'acknowledge', round: 0 }, token)).result.progress, confirmed.result.progress);
+    assert.equal((await scan(0)).result.progress.complete, true);
+    assert.equal((await request(escape, 'POST', { action: 'reset', round: 0 }, token)).status, 400);
+    assert.equal((await scan(0, 1)).status, 409);
+    // Game management is reserved for jooncode, including when their team role is user.
+    assert.equal((await request(escapeAdmin, 'GET')).status, 401);
+    assert.equal((await request(escapeAdmin, 'GET', null, token, { loginId: 'jooncode' })).status, 403);
+    assert.equal((await request(escapeAdmin, 'GET', null, adminToken)).status, 403);
+    assert.equal((await request(escapeAdmin, 'POST', { action: 'reset', uid: user.uid, loginId: 'jooncode' }, token)).status, 403);
+    assert.equal((await request(escapeAdmin, 'POST', { action: 'reset', uid: user.uid }, adminToken)).status, 403);
+    const { account: gameManager } = await provisionAccount(models, { loginId: 'jooncode', name: '게임 관리자', password: initialPassword });
+    const manager = sdk('game-manager');
+    try {
+      const managerUser = (await signInWithEmailAndPassword(manager.auth, accountEmail('jooncode'), initialPassword)).user;
+      const managerToken = await managerUser.getIdToken();
+      const status = await request(escapeAdmin, 'GET', null, managerToken);
+      assert.equal(status.status, 200);
+      assert.deepEqual(status.result.accounts.find(({ uid }) => uid === user.uid).progress, confirmed.result.progress);
+      assert.equal(status.result.accounts.find(({ uid }) => uid === adminUser.uid).progress.found, 0);
+      assert.equal((await request(escapeAdmin, 'POST', { action: 'reset', uid: '../bad' }, managerToken)).status, 400);
+      assert.equal((await request(escapeAdmin, 'POST', { action: 'reset', uid: 'missing' }, managerToken)).status, 404);
+      const reset = await request(escapeAdmin, 'POST', { action: 'reset', uid: user.uid }, managerToken);
+      assert.equal(reset.status, 200);
+      assert.deepEqual(reset.result.progress.digits, ['?', '?', '?', '?']);
+      assert.equal(reset.result.progress.round, 1);
+      assert.equal(reset.result.progress.acknowledged, false);
+      assert.equal((await scan(0)).status, 409);
+      assert.equal((await scan(2, 1)).status, 200);
+      const fresh = await request(escapeAdmin, 'GET', null, managerToken);
+      assert.equal(fresh.result.accounts.find(({ uid }) => uid === user.uid).progress.digits.join(''), '??7?');
+      assert.equal(fresh.result.accounts.find(({ uid }) => uid === adminUser.uid).progress.found, 0);
+      await models.db.doc('users/' + gameManager.uid).update({ status: 'deleting' });
+      assert.equal((await request(escapeAdmin, 'GET', null, managerToken)).status, 403);
+    } finally {
+      await terminate(manager.db);
+      await deleteApp(manager.app);
+    }
     assert.equal((await request(accounts, 'GET', null, token)).status, 403);
     assert.equal((await request(accounts, 'DELETE', { uid: account.uid }, token)).status, 403);
     assert.equal((await getDocFromServer(docFor(member, 'users', account.uid))).data().role, 'user');

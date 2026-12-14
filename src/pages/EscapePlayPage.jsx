@@ -5,11 +5,11 @@ import QrCamera from '../components/QrCamera.jsx';
 import { apiRequest } from '../lib/session.js';
 
 const scenes = [
-  { src: '/escape-path.png', alt: '탐험가가 등불을 들고 숲속 길을 따라 출발하는 모습' },
-  { src: '/escape-stage-1.png', alt: '숲의 끝에서 멀리 있는 교회를 발견한 탐험가' },
-  { src: '/escape-stage-2.png', alt: '초원을 지나 교회에 더 가까워진 탐험가' },
-  { src: '/escape-stage-3.png', alt: '교회 앞마당에 도착해 입구로 걸어가는 탐험가' },
-  { src: '/escape-stage-4.png', alt: '따뜻한 빛이 새어 나오는 교회 문 앞에 도착한 탐험가' },
+  { src: '/escape-gift-1.png', alt: '리본이 묶인 선물 상자', label: '선물 상자를 열어보세요' },
+  { src: '/escape-gift-1.png', alt: '1단계: 리본이 묶인 선물 상자', label: '리본이 묶인 선물 상자' },
+  { src: '/escape-gift-2.png', alt: '2단계: 리본이 풀린 선물 상자', label: '리본이 풀렸어요' },
+  { src: '/escape-gift-3.png', alt: '3단계: 뚜껑이 열린 선물 상자', label: '상자 뚜껑이 열렸어요' },
+  { src: '/escape-gift-4.png', alt: '4단계: 열린 선물 상자에서 환한 빛이 나오는 모습', label: '클리어' },
 ];
 
 export default function EscapePlayPage() {
@@ -18,6 +18,7 @@ export default function EscapePlayPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [rewardNoticeRound, setRewardNoticeRound] = useState(null);
   const working = useRef(false);
   const requestVersion = useRef(0);
 
@@ -46,6 +47,7 @@ export default function EscapePlayPage() {
   }, [refresh]);
 
   const round = progress?.round;
+  const rewardNotice = round !== undefined && rewardNoticeRound === round;
   const save = useCallback(async (action, code) => {
     if (working.current || round === undefined) return;
     working.current = true;
@@ -58,9 +60,9 @@ export default function EscapePlayPage() {
         authorized: true, method: 'POST', data: { action, code, round },
       });
       setProgress(result.progress);
-      setNotice(action === 'reset' ? '새로운 여정을 시작합니다.' : result.alreadyFound ? '이미 찾은 QR 코드입니다. 다른 QR 코드를 찾아보세요.' : '새로운 숫자를 찾았습니다!');
+      setNotice(action === 'acknowledge' ? '돌아가서 선물을 얻으세요' : result.alreadyFound ? '이미 찾은 QR 코드입니다. 다른 QR 코드를 찾아보세요.' : '새로운 숫자를 찾았습니다!');
     } catch (error) {
-      // Reload after ambiguous failures or a reset in another tab/device.
+      // Reload after ambiguous failures or changes in another tab/device.
       try { await refresh(); } catch { /* Keep the last confirmed state. */ }
       setError(error.message);
     } finally {
@@ -84,11 +86,14 @@ export default function EscapePlayPage() {
         <div className="escapeCode" role="group" aria-label={'발견한 숫자: ' + digits.join(' ')}>
           {digits.map((digit, index) => <span key={index} className={digit !== '?' ? 'isRevealed' : undefined} aria-hidden="true">{digit}</span>)}
         </div>
-        <img className="escapePath" src={scene.src} width="1536" height="1024" alt={scene.alt} />
-        <p className="escapeProgress" role="status">{busy ? '계정에 저장하는 중…' : progress ? `${progress.found} / 4 · 교회를 향한 여정` : '저장된 진행 상태를 불러오는 중…'}</p>
-        <button className="escapeCapture" type="button" disabled={!progress || busy || progress.complete} onClick={() => { setError(''); setNotice(''); setCameraOpen(true); }}>
+        <div className={'escapeScene' + (progress?.complete ? ' isComplete' : '')}>
+          <img className="escapePath" src={scene.src} width="1536" height="1024" alt={scene.alt} />
+          {progress?.complete && <strong className="escapeClear">클리어</strong>}
+        </div>
+        <p className="escapeProgress" role="status">{busy ? '계정에 저장하는 중…' : progress ? `${progress.found} / 4 · ${scene.label}` : '저장된 진행 상태를 불러오는 중…'}</p>
+        {!progress?.complete && <button className="escapeCapture" type="button" disabled={!progress || busy} onClick={() => { setError(''); setNotice(''); setCameraOpen(true); }}>
           <Icon name="camera" />촬영하기
-        </button>
+        </button>}
         {notice && <p className="escapeNotice" role="status">{notice}</p>}
         {error && !progress?.complete && <p className="formError" role="alert">{error}</p>}
         {!progress && error && <button className="ghostBtn" type="button" onClick={() => {
@@ -97,16 +102,20 @@ export default function EscapePlayPage() {
         }}>다시 불러오기</button>}
       </div>
       {cameraOpen && !progress?.complete && <QrCamera onClose={() => setCameraOpen(false)} onResult={onResult} />}
-      {progress?.complete && (
-        <Modal title="축하합니다!" className="escapeComplete" dismissible={false} showCloseButton={false}>
+      {progress?.complete && !progress.acknowledged && (
+        <Modal title={rewardNotice ? '선물을 받으세요!' : '축하합니다!'} className="escapeComplete" dismissible={false} showCloseButton={false}>
           <div className="escapeCompleteMessage">
             <Icon name="check" />
-            <p>네 자리 숫자를 모두 찾고<br />교회에 도착했습니다!</p>
-            <strong>{digits.join('')}</strong>
-            <p className="weekHint">확인을 누르면 처음부터 다시 시작합니다.</p>
+            {rewardNotice ? <p>돌아가서 선물을 얻으세요</p> : <>
+              <p>네 자리 숫자를 모두 찾고<br />선물 상자를 열었습니다!</p>
+              <strong>{digits.join('')}</strong>
+            </>}
           </div>
           {error && <p className="formError" role="alert">{error}</p>}
-          <button className="primaryBtn" type="button" disabled={busy} onClick={() => save('reset')}>{busy ? '초기화 중…' : '확인'}</button>
+          <button className="primaryBtn" type="button" disabled={busy} onClick={() => {
+            if (rewardNotice) void save('acknowledge');
+            else setRewardNoticeRound(round);
+          }}>{busy ? '저장 중…' : '확인'}</button>
         </Modal>
       )}
     </main>

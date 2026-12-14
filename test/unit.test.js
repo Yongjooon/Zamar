@@ -46,6 +46,7 @@ test('renders before the selected week or its entries have loaded', async () => 
   const server = await createServer({
     configFile: false,
     envFile: false,
+    esbuild: { jsx: 'automatic' },
     appType: 'custom',
     optimizeDeps: { noDiscovery: true, include: [] },
     server: { middlewareMode: true, watch: null, ws: false },
@@ -58,6 +59,12 @@ test('renders before the selected week or its entries have loaded', async () => 
     }
     assert.equal(renderToStaticMarkup(createElement(WeekEntries, { kind: 'positions' })), '');
     assert.equal(renderToStaticMarkup(createElement(WeekEntries, { sunday: '2026-11-29', kind: 'songs' })), '');
+    const { default: EscapePage } = await server.ssrLoadModule('/src/pages/EscapePage.jsx');
+    const landing = (profile) => renderToStaticMarkup(createElement(EscapePage, { profile }));
+    assert.match(landing({ loginId: 'jooncode', status: 'active', role: 'user' }), />현황<\/button>/);
+    for (const profile of [undefined, { loginId: 'other', status: 'active', role: 'admin' }, { loginId: 'jooncode', status: 'deleting' }]) {
+      assert.doesNotMatch(landing(profile), />현황<\/button>/);
+    }
   } finally {
     await server.close();
   }

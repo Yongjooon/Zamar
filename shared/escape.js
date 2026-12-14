@@ -1,3 +1,7 @@
+export function isEscapeManager(profile) {
+  return profile?.loginId === 'jooncode' && profile.status === 'active';
+}
+
 // These tokens are printed as QR codes. Their order determines the digit position.
 export const ESCAPE_CLUES = [
   { id: 'forest', digit: '6', token: 'zamar:escape:v1:9f98c877-43ba-4e79-9d58-a49282f8c16c' },
@@ -9,15 +13,20 @@ export const ESCAPE_CLUES = [
 export function escapeState(record) {
   const saved = Array.isArray(record?.opened) ? record.opened : [];
   const opened = ESCAPE_CLUES.filter(({ id }) => saved.includes(id)).map(({ id }) => id);
-  return { round: Number.isSafeInteger(record?.round) && record.round >= 0 ? record.round : 0, opened };
+  return {
+    round: Number.isSafeInteger(record?.round) && record.round >= 0 ? record.round : 0,
+    opened,
+    acknowledged: opened.length === ESCAPE_CLUES.length && record?.acknowledged === true,
+  };
 }
 
 export function escapeView(record) {
-  const { round, opened } = escapeState(record);
+  const { round, opened, acknowledged } = escapeState(record);
   return {
     round,
     digits: ESCAPE_CLUES.map(({ id, digit }) => opened.includes(id) ? digit : '?'),
     found: opened.length,
     complete: opened.length === ESCAPE_CLUES.length,
+    acknowledged,
   };
 }

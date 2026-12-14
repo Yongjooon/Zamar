@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import jsQR from 'jsqr';
-import { ESCAPE_CLUES, escapeView } from '../shared/escape.js';
-import { loadEscapeProgress, updateEscapeProgress } from '../server/escape.js';
+import { ESCAPE_CLUES, escapeView, isEscapeManager } from '../shared/escape.js';
+import { listEscapeProgress, loadEscapeProgress, resetEscapeProgress, updateEscapeProgress } from '../server/escape.js';
 
 // Read PNGs with the PNG decoder used by our declared qrcode generator dependency.
 const { PNG } = createRequire(import.meta.resolve('qrcode'))('pngjs');
@@ -13,15 +13,29 @@ function memoryDatabase() {
   const records = new Map();
   let queue = Promise.resolve();
   const snapshot = (key) => ({ data: () => structuredClone(records.get(key)) });
+  function collection(name, filters = [], fields) {
+    return {
+      doc: (uid) => ({ key: name + '/' + uid, get: async () => snapshot(name + '/' + uid) }),
+      where: (field, operator, value) => {
+        assert.equal(operator, '==');
+        return collection(name, [...filters, [field, value]], fields);
+      },
+      select: (...selected) => collection(name, filters, selected),
+      get: async () => ({ docs: [...records.entries()]
+        .filter(([key, record]) => key.startsWith(name + '/') && filters.every(([field, value]) => record[field] === value))
+        .map(([key, record]) => ({ id: key.slice(name.length + 1), data: () => structuredClone(fields ? Object.fromEntries(fields.map((field) => [field, record[field]])) : record) })),
+      }),
+    };
+  }
   return {
     records,
-    collection: (name) => ({ doc: (uid) => ({ key: name + '/' + uid, get: async () => snapshot(name + '/' + uid) }) }),
+    collection,
     runTransaction(action) {
       const next = queue.then(async () => {
         const writes = [];
         const result = await action({
           get: async (ref) => snapshot(ref.key),
-          set: (ref, record) => writes.push([ref.key, { round: record.round, opened: [...record.opened] }]),
+          set: (ref, record) => writes.push([ref.key, { round: record.round, opened: [...record.opened], acknowledged: record.acknowledged }]),
         });
         for (const [key, value] of writes) records.set(key, value);
         return result;
@@ -62,16 +76,49 @@ test('out-of-order and repeated scans persist per account without duplicate prog
   assert.equal((await loadEscapeProgress(db, 'bob')).progress.complete, false);
 });
 
-test('only completion can reset; stale scans and repeated confirmations cannot alter a new round', async () => {
+test('completion confirmation persists without clearing digits and is safe to repeat', async () => {
   const db = memoryDatabase();
-  await assert.rejects(updateEscapeProgress(db, 'alice', { action: 'reset', round: 0 }), { status: 409 });
+  await assert.rejects(updateEscapeProgress(db, 'alice', { action: 'acknowledge', round: 0 }), { status: 409 });
   for (const { token } of ESCAPE_CLUES) await updateEscapeProgress(db, 'alice', { action: 'scan', code: token, round: 0 });
-  const reset = await updateEscapeProgress(db, 'alice', { action: 'reset', round: 0 });
-  assert.deepEqual(reset.progress, { round: 1, found: 0, complete: false, digits: ['?', '?', '?', '?'] });
-  await assert.rejects(updateEscapeProgress(db, 'alice', { action: 'reset', round: 0 }), { status: 409 });
+  assert.equal((await loadEscapeProgress(db, 'alice')).progress.acknowledged, false);
+  const confirmed = await updateEscapeProgress(db, 'alice', { action: 'acknowledge', round: 0 });
+  assert.deepEqual(confirmed.progress, { round: 0, found: 4, complete: true, acknowledged: true, digits: ['6', '3', '7', '1'] });
+  assert.deepEqual((await updateEscapeProgress(db, 'alice', { action: 'acknowledge', round: 0 })).progress, confirmed.progress);
+  assert.deepEqual((await loadEscapeProgress(db, 'alice')).progress, confirmed.progress);
+  assert.deepEqual((await updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[0].token, round: 0 })).progress, confirmed.progress);
+  assert.equal((await loadEscapeProgress(db, 'bob')).progress.acknowledged, false);
+  await assert.rejects(updateEscapeProgress(db, 'alice', { action: 'reset', round: 0 }), { status: 400 });
+  assert.deepEqual((await loadEscapeProgress(db, 'alice')).progress, confirmed.progress);
+});
+
+test('every QR scan order has the same four progress steps and fixed digit positions', async () => {
+  function permutations(values) {
+    return values.length ? values.flatMap((value) => permutations(values.filter((item) => item !== value)).map((rest) => [value, ...rest])) : [[]];
+  }
+  for (const order of permutations(ESCAPE_CLUES)) {
+    const db = memoryDatabase();
+    const opened = new Set();
+    for (const clue of order) {
+      opened.add(clue.id);
+      const { progress } = await updateEscapeProgress(db, 'alice', { action: 'scan', code: clue.token, round: 0 });
+      assert.equal(progress.found, opened.size);
+      assert.equal(progress.complete, opened.size === 4);
+      assert.deepEqual(progress.digits, ESCAPE_CLUES.map(({ id, digit }) => opened.has(id) ? digit : '?'));
+      assert.deepEqual((await loadEscapeProgress(db, 'alice')).progress, progress);
+    }
+  }
+});
+
+test('existing progress remains readable and stale requests cannot overwrite it', async () => {
+  const db = memoryDatabase();
+  db.records.set('escapeProgress/alice', { round: 3, opened: ['courtyard', 'courtyard', 'unknown'] });
+  assert.deepEqual((await loadEscapeProgress(db, 'alice')).progress, {
+    round: 3, digits: ['?', '?', '7', '?'], found: 1, complete: false, acknowledged: false,
+  });
   await assert.rejects(updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[0].token, round: 0 }), { status: 409 });
-  assert.equal((await loadEscapeProgress(db, 'alice')).progress.found, 0);
-  assert.equal((await updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[0].token, round: 1 })).progress.digits[0], '6');
+  db.records.set('escapeProgress/alice', { round: 3, opened: ESCAPE_CLUES.map(({ id }) => id) });
+  assert.equal((await loadEscapeProgress(db, 'alice')).progress.acknowledged, false);
+  assert.equal((await updateEscapeProgress(db, 'alice', { action: 'acknowledge', round: 3 })).progress.acknowledged, true);
 });
 
 test('unknown QR data and invalid requests never create progress', async () => {
@@ -80,4 +127,47 @@ test('unknown QR data and invalid requests never create progress', async () => {
     await assert.rejects(updateEscapeProgress(db, 'alice', body), { status: 400 });
   }
   assert.equal(db.records.size, 0);
+});
+
+test('only the active jooncode login is a game manager, regardless of team role', () => {
+  assert.equal(isEscapeManager({ loginId: 'jooncode', status: 'active', role: 'user' }), true);
+  for (const profile of [undefined, { loginId: 'other', role: 'admin', status: 'active' }, { loginId: 'jooncode', status: 'deleting' }, { loginId: 'jooncode2', status: 'active' }]) {
+    assert.equal(isEscapeManager(profile), false);
+  }
+});
+
+test('status lists each active account with fixed digit slots and refreshes saved progress', async () => {
+  const db = memoryDatabase();
+  db.records.set('users/alice', { loginId: 'alice', name: '앨리스', status: 'active' });
+  db.records.set('users/bob', { loginId: 'bob', name: '밥', status: 'active' });
+  db.records.set('users/deleting', { loginId: 'old', status: 'deleting' });
+  await updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[2].token, round: 0 });
+  let result = await listEscapeProgress(db);
+  assert.deepEqual(result.accounts.map(({ loginId, progress }) => [loginId, progress.digits.join('')]), [['alice', '??7?'], ['bob', '????']]);
+  await updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[3].token, round: 0 });
+  result = await listEscapeProgress(db);
+  assert.equal(result.accounts[0].progress.digits.join(''), '??71');
+  assert.equal(result.accounts[0].progress.found, 2);
+});
+
+test('manager resets only the selected account and stale scans or confirmations cannot restore it', async () => {
+  const db = memoryDatabase();
+  db.records.set('users/manager', { loginId: 'jooncode', status: 'active', role: 'user' });
+  db.records.set('users/alice', { loginId: 'alice', status: 'active', role: 'admin' });
+  db.records.set('users/bob', { loginId: 'bob', status: 'active' });
+  for (const { token } of ESCAPE_CLUES) await updateEscapeProgress(db, 'alice', { action: 'scan', code: token, round: 0 });
+  await updateEscapeProgress(db, 'alice', { action: 'acknowledge', round: 0 });
+  await updateEscapeProgress(db, 'bob', { action: 'scan', code: ESCAPE_CLUES[2].token, round: 0 });
+  await assert.rejects(resetEscapeProgress(db, 'bob', 'alice'), { status: 403 });
+  await assert.rejects(resetEscapeProgress(db, 'missing', 'manager'), { status: 404 });
+  await assert.rejects(resetEscapeProgress(db, '../alice', 'manager'), { status: 400 });
+  const result = await resetEscapeProgress(db, 'alice', 'manager');
+  assert.deepEqual(result.progress, { round: 1, digits: ['?', '?', '?', '?'], found: 0, complete: false, acknowledged: false });
+  assert.deepEqual((await loadEscapeProgress(db, 'alice')).progress, result.progress);
+  assert.equal((await loadEscapeProgress(db, 'bob')).progress.digits.join(''), '??7?');
+  await assert.rejects(updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[0].token, round: 0 }), { status: 409 });
+  await assert.rejects(updateEscapeProgress(db, 'alice', { action: 'acknowledge', round: 0 }), { status: 409 });
+  assert.equal((await updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[0].token, round: 1 })).progress.found, 1);
+  db.records.set('users/manager', { loginId: 'jooncode', status: 'deleting' });
+  await assert.rejects(resetEscapeProgress(db, 'alice', 'manager'), { status: 403 });
 });
