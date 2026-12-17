@@ -104,7 +104,7 @@ export default function EscapePlayPage() {
           {progress?.complete && <strong className="escapeClear">클리어</strong>}
         </div>
         <p className="escapeProgress" role="status">{busy ? '계정에 저장하는 중…' : progress ? `${progress.found} / 4 · ${scene.label}` : '저장된 진행 상태를 불러오는 중…'}</p>
-        {!progress?.complete && <button className="escapeCapture" type="button" disabled={!progress || busy} onClick={() => { setError(''); setNotice(''); setCameraOpen(true); }}>
+        {!progress?.complete && <button className="escapeCapture" type="button" disabled={!progress || busy || scanRemainingSeconds > 0} onClick={() => { setError(''); setNotice(''); setCameraOpen(true); }}>
           <Icon name="camera" />촬영하기
         </button>}
         {notice && <p className="escapeNotice" role="status">{notice}</p>}
@@ -116,7 +116,7 @@ export default function EscapePlayPage() {
         }}>다시 불러오기</button>}
       </div>
       {progress && !progress.complete && hintRound === round && <EscapeHints digits={digits} onClose={() => setHintRound(null)} />}
-      {cameraOpen && !progress?.complete && <QrCamera onClose={() => setCameraOpen(false)} onResult={onResult} />}
+      {cameraOpen && !progress?.complete && scanRemainingSeconds === 0 && <QrCamera onClose={() => setCameraOpen(false)} onResult={onResult} />}
       {progress?.complete && !progress.acknowledged && (
         <Modal title={rewardNotice ? '선물을 받으세요!' : '축하합니다!'} className="escapeComplete" dismissible={false} showCloseButton={false}>
           <div className="escapeCompleteMessage">
