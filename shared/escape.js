@@ -17,16 +17,31 @@ export function escapeState(record) {
     round: Number.isSafeInteger(record?.round) && record.round >= 0 ? record.round : 0,
     opened,
     acknowledged: opened.length === ESCAPE_CLUES.length && record?.acknowledged === true,
+    scanBlockedUntil: Number.isSafeInteger(record?.scanBlockedUntil) && record.scanBlockedUntil > 0 ? record.scanBlockedUntil : 0,
+    penaltyCount: Number.isSafeInteger(record?.penaltyCount) && record.penaltyCount > 0 ? record.penaltyCount : 0,
   };
 }
 
 export function escapeView(record) {
-  const { round, opened, acknowledged } = escapeState(record);
+  const { round, opened, acknowledged, scanBlockedUntil, penaltyCount } = escapeState(record);
   return {
     round,
     digits: ESCAPE_CLUES.map(({ id, digit }) => opened.includes(id) ? digit : '?'),
     found: opened.length,
     complete: opened.length === ESCAPE_CLUES.length,
     acknowledged,
+    scanBlockedUntil,
+    penaltyCount,
   };
+}
+
+export function escapeScanRemainingSeconds(progress, now) {
+  return Math.max(0, Math.ceil(((progress?.scanBlockedUntil ?? 0) - now) / 1000));
+}
+
+export function escapeScanWaitMessage(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  const time = [minutes > 0 && `${minutes}분`, (remainder > 0 || minutes === 0) && `${remainder}초`].filter(Boolean).join(' ');
+  return `${time} 이후에 인식 가능합니다.`;
 }

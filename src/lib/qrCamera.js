@@ -73,7 +73,8 @@ export async function scanQrCamera(video, { signal, onResult, onError }) {
           context.drawImage(video, 0, 0, canvas.width, canvas.height);
           const frame = context.getImageData(0, 0, canvas.width, canvas.height);
           const code = decode(frame.data, frame.width, frame.height, { inversionAttempts: 'attemptBoth' });
-          if (code?.data) {
+          // Empty-payload QR codes are valid too (the original escape trap cards).
+          if (code) {
             stop();
             onResult(code.data);
             return;

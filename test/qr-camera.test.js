@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { cameraErrorMessage, scanQrCamera } from '../src/lib/qrCamera.js';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/escape-qr.json', import.meta.url), 'utf8'));
+const { PNG } = createRequire(import.meta.resolve('qrcode'))('pngjs');
 
 function qrFrame() {
   const scale = 6;
@@ -90,6 +92,24 @@ test('closing while permission is pending stops a stream that arrives later', as
   assert.ok(env.stops() > 0);
   assert.equal(env.video.srcObject, null);
   assert.equal(env.callbacks.size, 0);
+});
+
+test('reports an empty-payload trap QR instead of silently ignoring it', async (t) => {
+  const env = cameraEnvironment(t);
+  const frame = PNG.sync.read(readFileSync(new URL('../output/escape-trap-qr/1.png', import.meta.url)));
+  env.context.getImageData = () => ({ data: new Uint8ClampedArray(frame.data), width: frame.width, height: frame.height });
+  const controller = new AbortController();
+  let result;
+  await scanQrCamera(env.video, {
+    signal: controller.signal,
+    onResult(value) { result = value; },
+    onError(error) { throw error; },
+  });
+  env.frame();
+  assert.equal(result, '');
+  assert.ok(env.stops() > 0);
+  assert.equal(env.callbacks.size, 0);
+  controller.abort();
 });
 
 test('closing a live scanner cancels frame decoding and releases all tracks', async (t) => {

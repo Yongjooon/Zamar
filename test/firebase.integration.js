@@ -175,6 +175,36 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
       const fresh = await request(escapeAdmin, 'GET', null, managerToken);
       assert.equal(fresh.result.accounts.find(({ uid }) => uid === user.uid).progress.digits.join(''), '??7?');
       assert.equal(fresh.result.accounts.find(({ uid }) => uid === adminUser.uid).progress.found, 0);
+      // Cooldowns use the authenticated UID, survive another login, and cannot be cleared directly.
+      const trapped = await request(escape, 'POST', { action: 'scan', code: '', round: 1, uid: adminUser.uid }, token);
+      assert.equal(trapped.status, 200);
+      assert.equal(trapped.result.penaltyApplied, true);
+      assert.equal(trapped.result.progress.penaltyCount, 1);
+      assert.equal(trapped.result.progress.scanBlockedUntil - trapped.result.serverNow, 180000);
+      const blocked = await scan(0, 1);
+      assert.equal(blocked.result.scanBlocked, true);
+      assert.equal(blocked.result.progress.digits.join(''), '??7?');
+      const unknownBlocked = await request(escape, 'POST', { action: 'scan', code: 'https://example.com', round: 1 }, token);
+      assert.equal(unknownBlocked.result.scanBlocked, true);
+      assert.equal(unknownBlocked.result.progress.scanBlockedUntil, trapped.result.progress.scanBlockedUntil);
+      const resumed = sdk('returning-blocked-player');
+      try {
+        const resumedUser = (await signInWithEmailAndPassword(resumed.auth, accountEmail(loginId), initialPassword)).user;
+        const saved = await request(escape, 'GET', null, await resumedUser.getIdToken());
+        assert.deepEqual(saved.result.progress, trapped.result.progress);
+      } finally {
+        await terminate(resumed.db);
+        await deleteApp(resumed.app);
+      }
+      await assert.rejects(updateDoc(docFor(member, 'escapeProgress', user.uid), { scanBlockedUntil: 0 }), { code: 'permission-denied' });
+      assert.equal((await request(escape, 'GET', null, adminToken)).result.progress.scanBlockedUntil, 0);
+      const limitedStatus = await request(escapeAdmin, 'GET', null, managerToken);
+      assert.deepEqual(limitedStatus.result.accounts.find(({ uid }) => uid === user.uid).progress, trapped.result.progress);
+      const clearLimit = await request(escapeAdmin, 'POST', { action: 'reset', uid: user.uid }, managerToken);
+      assert.equal(clearLimit.result.progress.scanBlockedUntil, 0);
+      assert.equal(clearLimit.result.progress.penaltyCount, 0);
+      assert.equal((await scan(0, 1)).status, 409);
+      assert.equal((await scan(0, 2)).result.progress.found, 1);
       await models.db.doc('users/' + gameManager.uid).update({ status: 'deleting' });
       assert.equal((await request(escapeAdmin, 'GET', null, managerToken)).status, 403);
     } finally {

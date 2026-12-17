@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import jsQR from 'jsqr';
-import { ESCAPE_CLUES, escapeView, isEscapeManager } from '../shared/escape.js';
+import { ESCAPE_CLUES, escapeScanRemainingSeconds, escapeScanWaitMessage, escapeView, isEscapeManager } from '../shared/escape.js';
+import { ESCAPE_SCAN_COOLDOWN_MS, ESCAPE_TRAPS } from '../server/escape-traps.js';
 import { listEscapeProgress, loadEscapeProgress, resetEscapeProgress, updateEscapeProgress } from '../server/escape.js';
 import { ESCAPE_HINTS, remainingEscapeHints } from '../src/data/escapeHints.js';
 
@@ -36,7 +37,11 @@ function memoryDatabase() {
         const writes = [];
         const result = await action({
           get: async (ref) => snapshot(ref.key),
-          set: (ref, record) => writes.push([ref.key, { round: record.round, opened: [...record.opened], acknowledged: record.acknowledged }]),
+          set: (ref, record) => {
+            const saved = { ...record };
+            delete saved.updatedAt;
+            writes.push([ref.key, structuredClone(saved)]);
+          },
         });
         for (const [key, value] of writes) records.set(key, value);
         return result;
@@ -83,7 +88,7 @@ test('completion confirmation persists without clearing digits and is safe to re
   for (const { token } of ESCAPE_CLUES) await updateEscapeProgress(db, 'alice', { action: 'scan', code: token, round: 0 });
   assert.equal((await loadEscapeProgress(db, 'alice')).progress.acknowledged, false);
   const confirmed = await updateEscapeProgress(db, 'alice', { action: 'acknowledge', round: 0 });
-  assert.deepEqual(confirmed.progress, { round: 0, found: 4, complete: true, acknowledged: true, digits: ['6', '3', '7', '1'] });
+  assert.deepEqual(confirmed.progress, { round: 0, found: 4, complete: true, acknowledged: true, digits: ['6', '3', '7', '1'], scanBlockedUntil: 0, penaltyCount: 0 });
   assert.deepEqual((await updateEscapeProgress(db, 'alice', { action: 'acknowledge', round: 0 })).progress, confirmed.progress);
   assert.deepEqual((await loadEscapeProgress(db, 'alice')).progress, confirmed.progress);
   assert.deepEqual((await updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[0].token, round: 0 })).progress, confirmed.progress);
@@ -115,6 +120,7 @@ test('existing progress remains readable and stale requests cannot overwrite it'
   db.records.set('escapeProgress/alice', { round: 3, opened: ['courtyard', 'courtyard', 'unknown'] });
   assert.deepEqual((await loadEscapeProgress(db, 'alice')).progress, {
     round: 3, digits: ['?', '?', '7', '?'], found: 1, complete: false, acknowledged: false,
+    scanBlockedUntil: 0, penaltyCount: 0,
   });
   await assert.rejects(updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[0].token, round: 0 }), { status: 409 });
   db.records.set('escapeProgress/alice', { round: 3, opened: ESCAPE_CLUES.map(({ id }) => id) });
@@ -128,6 +134,111 @@ test('unknown QR data and invalid requests never create progress', async () => {
     await assert.rejects(updateEscapeProgress(db, 'alice', body), { status: 400 });
   }
   assert.equal(db.records.size, 0);
+});
+
+test('all 25 trap QR images decode and impose exactly three minutes without revealing a digit', async (t) => {
+  const now = 1800000000000;
+  t.mock.method(Date, 'now', () => now);
+  assert.equal(ESCAPE_TRAPS.length, 25);
+  assert.equal(new Set(ESCAPE_TRAPS.map(({ filename }) => filename)).size, 25);
+  assert.equal(new Set(ESCAPE_TRAPS.slice(23).map(({ token }) => token)).size, 2);
+  for (const { filename, token } of ESCAPE_TRAPS) {
+    const frame = PNG.sync.read(readFileSync(new URL(`../output/escape-trap-qr/${filename}`, import.meta.url)));
+    const decoded = jsQR(new Uint8ClampedArray(frame.data), frame.width, frame.height);
+    assert.ok(decoded, filename);
+    assert.equal(decoded.data, token, filename);
+    assert.ok(!ESCAPE_CLUES.some((clue) => clue.token === token));
+    const db = memoryDatabase();
+    const result = await updateEscapeProgress(db, 'alice', { action: 'scan', code: decoded.data, round: 0 });
+    assert.equal(result.serverNow, now);
+    assert.equal(result.scanBlocked, true);
+    assert.equal(result.penaltyApplied, true);
+    assert.equal(result.progress.scanBlockedUntil, now + 180000);
+    assert.equal(result.progress.penaltyCount, 1);
+    assert.equal(result.progress.found, 0);
+    assert.deepEqual((await loadEscapeProgress(db, 'alice')).progress, result.progress);
+  }
+});
+
+test('cooldown persists per account, blocks every QR, and does not extend on repeated attempts', async (t) => {
+  let now = 1800000000000;
+  t.mock.method(Date, 'now', () => now);
+  const db = memoryDatabase();
+  const scan = (code, uid = 'alice') => updateEscapeProgress(db, uid, { action: 'scan', code, round: 0 });
+  await scan(ESCAPE_CLUES[1].token);
+  const trap = await scan(ESCAPE_TRAPS[23].token);
+  const deadline = now + ESCAPE_SCAN_COOLDOWN_MS;
+  assert.equal(trap.progress.digits.join(''), '?3??');
+  now += 1000;
+  for (const code of [...ESCAPE_CLUES.map(({ token }) => token), ...ESCAPE_TRAPS.map(({ token }) => token), 'https://example.com', '6371']) {
+    const result = await scan(code);
+    assert.equal(result.scanBlocked, true);
+    assert.equal(result.penaltyApplied, undefined);
+    assert.equal(result.progress.scanBlockedUntil, deadline);
+    assert.equal(result.progress.penaltyCount, 1);
+    assert.equal(result.progress.digits.join(''), '?3??');
+  }
+  assert.equal((await loadEscapeProgress(db, 'alice')).progress.scanBlockedUntil, deadline);
+  assert.equal((await scan(ESCAPE_CLUES[0].token, 'bob')).progress.found, 1);
+  assert.equal((await loadEscapeProgress(db, 'bob')).progress.scanBlockedUntil, 0);
+  now = deadline - 1;
+  assert.equal((await scan(ESCAPE_CLUES[0].token)).scanBlocked, true);
+  now = deadline;
+  const unlocked = await scan(ESCAPE_CLUES[0].token);
+  assert.equal(unlocked.scanBlocked, undefined);
+  assert.equal(unlocked.progress.digits.join(''), '63??');
+  await assert.rejects(scan('https://example.com'), { status: 400 });
+  const repeated = await scan(ESCAPE_TRAPS[24].token);
+  assert.equal(repeated.progress.penaltyCount, 2);
+  assert.equal(repeated.progress.scanBlockedUntil, deadline + ESCAPE_SCAN_COOLDOWN_MS);
+});
+
+test('concurrent trap scans impose one cooldown and prevent a racing clue scan', async (t) => {
+  const now = 1800000000000;
+  t.mock.method(Date, 'now', () => now);
+  const db = memoryDatabase();
+  const results = await Promise.all([ESCAPE_TRAPS[23].token, ESCAPE_TRAPS[24].token, ESCAPE_CLUES[0].token]
+    .map((code) => updateEscapeProgress(db, 'alice', { action: 'scan', code, round: 0 })));
+  assert.ok(results.every((result) => result.scanBlocked));
+  assert.equal(results.filter((result) => result.penaltyApplied).length, 1);
+  const { progress } = await loadEscapeProgress(db, 'alice');
+  assert.equal(progress.found, 0);
+  assert.equal(progress.penaltyCount, 1);
+});
+
+test('manager sees saved cooldowns and reset clears only the selected account including penalty history', async (t) => {
+  const now = 1800000000000;
+  t.mock.method(Date, 'now', () => now);
+  const db = memoryDatabase();
+  db.records.set('users/manager', { loginId: 'jooncode', status: 'active' });
+  for (const uid of ['alice', 'bob']) {
+    db.records.set('users/' + uid, { loginId: uid, status: 'active' });
+    await updateEscapeProgress(db, uid, { action: 'scan', code: '', round: 0 });
+  }
+  const status = await listEscapeProgress(db);
+  assert.equal(status.serverNow, now);
+  assert.equal(status.accounts.find(({ uid }) => uid === 'alice').progress.scanBlockedUntil, now + 180000);
+  assert.equal(status.accounts.find(({ uid }) => uid === 'alice').progress.penaltyCount, 1);
+  const { progress } = await resetEscapeProgress(db, 'alice', 'manager');
+  assert.equal(progress.scanBlockedUntil, 0);
+  assert.equal(progress.penaltyCount, 0);
+  await assert.rejects(updateEscapeProgress(db, 'alice', { action: 'scan', code: '', round: 0 }), { status: 409 });
+  assert.equal((await updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[0].token, round: 1 })).progress.found, 1);
+  assert.equal((await loadEscapeProgress(db, 'bob')).progress.scanBlockedUntil, now + 180000);
+});
+
+test('remaining time rounds up, reaches zero at expiry, and formats the wait notice', () => {
+  const progress = { scanBlockedUntil: 180000 };
+  assert.equal(escapeScanRemainingSeconds(progress, 0), 180);
+  assert.equal(escapeScanRemainingSeconds(progress, 1001), 179);
+  assert.equal(escapeScanRemainingSeconds(progress, 179999), 1);
+  assert.equal(escapeScanRemainingSeconds(progress, 180000), 0);
+  assert.equal(escapeScanRemainingSeconds(progress, 190000), 0);
+  assert.equal(escapeScanRemainingSeconds(null, 0), 0);
+  assert.equal(escapeScanWaitMessage(180), '3분 이후에 인식 가능합니다.');
+  assert.equal(escapeScanWaitMessage(179), '2분 59초 이후에 인식 가능합니다.');
+  assert.equal(escapeScanWaitMessage(60), '1분 이후에 인식 가능합니다.');
+  assert.equal(escapeScanWaitMessage(1), '1초 이후에 인식 가능합니다.');
 });
 
 test('only the active jooncode login is a game manager, regardless of team role', () => {
@@ -163,7 +274,7 @@ test('manager resets only the selected account and stale scans or confirmations 
   await assert.rejects(resetEscapeProgress(db, 'missing', 'manager'), { status: 404 });
   await assert.rejects(resetEscapeProgress(db, '../alice', 'manager'), { status: 400 });
   const result = await resetEscapeProgress(db, 'alice', 'manager');
-  assert.deepEqual(result.progress, { round: 1, digits: ['?', '?', '?', '?'], found: 0, complete: false, acknowledged: false });
+  assert.deepEqual(result.progress, { round: 1, digits: ['?', '?', '?', '?'], found: 0, complete: false, acknowledged: false, scanBlockedUntil: 0, penaltyCount: 0 });
   assert.deepEqual((await loadEscapeProgress(db, 'alice')).progress, result.progress);
   assert.equal((await loadEscapeProgress(db, 'bob')).progress.digits.join(''), '??7?');
   await assert.rejects(updateEscapeProgress(db, 'alice', { action: 'scan', code: ESCAPE_CLUES[0].token, round: 0 }), { status: 409 });

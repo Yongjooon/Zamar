@@ -4,6 +4,8 @@ import Modal from '../components/Modal.jsx';
 import QrCamera from '../components/QrCamera.jsx';
 import EscapeHints from '../components/EscapeHints.jsx';
 import { apiRequest } from '../lib/session.js';
+import { useServerClock } from '../lib/useServerClock.js';
+import { escapeScanRemainingSeconds, escapeScanWaitMessage } from '../../shared/escape.js';
 
 const scenes = [
   { src: '/escape-gift-1.png', alt: '리본이 묶인 선물 상자', label: '선물 상자를 열어보세요' },
@@ -21,14 +23,18 @@ export default function EscapePlayPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [rewardNoticeRound, setRewardNoticeRound] = useState(null);
+  const [now, syncClock] = useServerClock();
   const working = useRef(false);
   const requestVersion = useRef(0);
 
   const refresh = useCallback(async (signal) => {
     const version = ++requestVersion.current;
     const result = await apiRequest('/api/escape', { authorized: true, signal });
-    if (version === requestVersion.current) setProgress(result.progress);
-  }, []);
+    if (version === requestVersion.current) {
+      setProgress(result.progress);
+      syncClock(result.serverNow);
+    }
+  }, [syncClock]);
 
   useEffect(() => {
     const request = new AbortController();
@@ -62,7 +68,10 @@ export default function EscapePlayPage() {
         authorized: true, method: 'POST', data: { action, code, round },
       });
       setProgress(result.progress);
-      setNotice(action === 'acknowledge' ? '돌아가서 선물을 얻으세요' : result.alreadyFound ? '이미 찾은 QR 코드입니다. 다른 QR 코드를 찾아보세요.' : '새로운 숫자를 찾았습니다!');
+      syncClock(result.serverNow);
+      setNotice(result.scanBlocked
+        ? result.penaltyApplied ? '함정 QR을 발견했습니다.' : ''
+        : action === 'acknowledge' ? '돌아가서 선물을 얻으세요' : result.alreadyFound ? '이미 찾은 QR 코드입니다. 다른 QR 코드를 찾아보세요.' : '새로운 숫자를 찾았습니다!');
     } catch (error) {
       // Reload after ambiguous failures or changes in another tab/device.
       try { await refresh(); } catch { /* Keep the last confirmed state. */ }
@@ -71,7 +80,7 @@ export default function EscapePlayPage() {
       working.current = false;
       setBusy(false);
     }
-  }, [round, refresh]);
+  }, [round, refresh, syncClock]);
 
   const onResult = useCallback((value) => {
     setCameraOpen(false);
@@ -80,6 +89,7 @@ export default function EscapePlayPage() {
 
   const digits = progress?.digits ?? ['?', '?', '?', '?'];
   const scene = scenes[progress?.found ?? 0];
+  const scanRemainingSeconds = escapeScanRemainingSeconds(progress, now);
 
   return (
     <main className="escapePage escapePlayPage" aria-label="자마르 방탈출 게임">
@@ -98,6 +108,7 @@ export default function EscapePlayPage() {
           <Icon name="camera" />촬영하기
         </button>}
         {notice && <p className="escapeNotice" role="status">{notice}</p>}
+        {scanRemainingSeconds > 0 && <p className="escapeNotice" role="status">{escapeScanWaitMessage(scanRemainingSeconds)}</p>}
         {error && !progress?.complete && <p className="formError" role="alert">{error}</p>}
         {!progress && error && <button className="ghostBtn" type="button" onClick={() => {
           setError('');

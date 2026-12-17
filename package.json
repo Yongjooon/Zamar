@@ -11,6 +11,7 @@
     "test": "node --test test/*.test.js",
     "test:firebase": "node --test test/firebase.integration.js",
     "generate:escape-qr": "node scripts/generate-escape-qr.js",
+    "generate:escape-trap-qr": "node scripts/generate-escape-trap-qr.js",
     "seed:data": "node --env-file-if-exists=.env.local scripts/seed-data.js"
   },
   "dependencies": {
