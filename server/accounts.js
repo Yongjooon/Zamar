@@ -93,5 +93,8 @@ export async function deleteAccount({ auth, db }, uid, adminUid) {
   } catch (error) {
     if (error.code !== 'auth/user-not-found') throw error;
   }
+  await db.collection('notificationReceipts').doc(uid).delete();
+  const subscriptions = await db.collection('pushSubscriptions').where('uid', '==', uid).get();
+  for (const subscription of subscriptions.docs) await subscription.ref.delete();
   await profileRef.delete();
 }

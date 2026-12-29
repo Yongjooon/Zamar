@@ -82,6 +82,31 @@ test('renders before the selected week or its entries have loaded', async () => 
     assert.match(writer, /maxLength="1000"/i);
     assert.match(writer, /목록으로/);
     assert.match(writer, /글 올리기/);
+
+    const { default: PositionsPage } = await server.ssrLoadModule('/src/pages/PositionsPage.jsx');
+    const roster = renderToStaticMarkup(createElement(PositionsPage, {
+      week: { sunday: '2027-01-03' }, profile: { name: '검증 담당자' },
+      result: { entries: [{ id: 'p1', role: '피아노', assignees: ['검증 담당자'] }, { id: 'p2', role: '싱어', assignees: [] }] },
+    }));
+    assert.match(roster, /검증 담당자 님의 포지션/);
+    assert.match(roster, /함께 섬기는 사람들/);
+    assert.match(roster, /미배정/);
+    assert.match(roster, /\/church.png/);
+    const { default: NotificationsPanel } = await server.ssrLoadModule('/src/components/NotificationsPanel.jsx');
+    const inbox = renderToStaticMarkup(createElement(NotificationsPanel, {
+      feed: { notifications: [{ id: 'one', type: 'songs', title: '찬양 알림', body: '곡 확인', read: true, createdAt: Date.now() }], unreadCount: 0 },
+      onClose() {}, onNavigate() {},
+    }));
+    assert.match(inbox, /isRead/);
+    assert.match(inbox, /읽음/);
+    assert.match(inbox, /알림 삭제/);
+    const { default: WeekToolbar } = await server.ssrLoadModule('/src/components/WeekToolbar.jsx');
+    const missingWeek = renderToStaticMarkup(createElement(WeekToolbar, {
+      weeks: [{ sunday: '2026-12-27' }], weekIndex: -1, selectedSunday: '2027-01-03', onSelectWeek() {},
+    }));
+    assert.match(missingWeek, /2027년/);
+    assert.match(missingWeek, /1월 3일/);
+    assert.doesNotMatch(missingWeek, /12월 27일/);
   } finally {
     await server.close();
   }

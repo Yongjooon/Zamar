@@ -67,5 +67,6 @@ export async function apiRequest(path, { method = 'GET', data, authorized = fals
   const response = await fetch(path, { method, headers, signal, body: data && JSON.stringify(data) });
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) throw new Error(result?.error ?? '서버에 연결하지 못했습니다.');
+  if (method !== 'GET') window.dispatchEvent(new Event('zamar:data-changed'));
   return result;
 }

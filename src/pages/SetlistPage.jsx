@@ -9,7 +9,7 @@ export default function SetlistPage({ week, result }) {
 
   return (
     <section className="card">
-      <div className="cardHead"><h2>재생목록</h2></div>
+      <div className="cardHead"><h2>찬양 목록</h2></div>
       <div className={result?.error ? 'empty formError' : 'empty'} role={result?.error ? 'alert' : 'status'}>
         <span className="emptyIcon"><Icon name="music" /></span>
         {result?.error ?? (week && !result ? '곡 목록을 불러오는 중…' : '등록된 곡이 없습니다.')}

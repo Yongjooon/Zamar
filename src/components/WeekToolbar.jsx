@@ -25,10 +25,13 @@ function WeekPicker({ weeks, weekIndex, onSelect, onClose }) {
   );
 }
 
-export default function WeekToolbar({ weeks, weekIndex, onSelectWeek, children }) {
+export default function WeekToolbar({ weeks, weekIndex, selectedSunday, onSelectWeek, onToday, children }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const touch = useRef(null);
   const week = weeks[weekIndex];
+  const date = week?.sunday ?? selectedSunday;
+  const previousIndex = week ? weekIndex - 1 : weeks.findLastIndex((entry) => entry.sunday < date);
+  const nextIndex = week ? weekIndex + 1 : weeks.findIndex((entry) => entry.sunday > date);
 
   function start(event) {
     touch.current = event.touches.length === 1 && !event.target.closest('button')
@@ -51,21 +54,21 @@ export default function WeekToolbar({ weeks, weekIndex, onSelectWeek, children }
     <div className="weekControls">
       <div className="weekToolbar" onTouchStart={start} onTouchEnd={finish} onTouchCancel={() => { touch.current = null; }}>
         <div className="dateBlock">
-          <span className="dateIcon"><Icon name="calendar" /></span>
           <div>
-            <div className="dateCaption">예배 주차</div>
-            <button type="button" className="weekLabelBtn" disabled={!week}
+            <div className="dateCaption">{date ? date.slice(0, 4) + '년 · ' : ''}예배 주차</div>
+            <button type="button" className="weekLabelBtn" disabled={!weeks.length}
               aria-haspopup="dialog" onClick={() => setPickerOpen(true)}>
-              {week ? formatSundayLabel(week.sunday) : '등록된 주차 없음'}
-              {week && <Icon name="chevDown" />}
+              {date ? `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일 (일)` : '등록된 주차 없음'}
+              {weeks.length > 0 && <Icon name="chevDown" />}
             </button>
           </div>
         </div>
         <div className="weekNav">
+          {onToday && <button className="todayButton" type="button" onClick={onToday} disabled={!weeks.length}>이번 주</button>}
           <button type="button" className="iconBtn" aria-label="이전 주차"
-            disabled={weekIndex <= 0 || !week} onClick={() => onSelectWeek(weekIndex - 1)}><Icon name="chevLeft" /></button>
+            disabled={previousIndex < 0} onClick={() => onSelectWeek(previousIndex)}><Icon name="chevLeft" /></button>
           <button type="button" className="iconBtn" aria-label="다음 주차"
-            disabled={weekIndex >= weeks.length - 1 || !week} onClick={() => onSelectWeek(weekIndex + 1)}><Icon name="chevRight" /></button>
+            disabled={nextIndex < 0 || nextIndex >= weeks.length} onClick={() => onSelectWeek(nextIndex)}><Icon name="chevRight" /></button>
         </div>
       </div>
       {children && <div className="actionRow weekActions">{children}</div>}

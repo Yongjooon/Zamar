@@ -1,11 +1,12 @@
-import { createComment, createPost, deletePost, listComments, listPosts } from '../server/board.js';
+import { createComment, createPost, deletePost, getPost, listComments, listPosts } from '../server/board.js';
 import { HttpError, requireActiveUser, route } from '../server/http.js';
 
 export default route(['GET', 'POST', 'DELETE'], async (firebase, request) => {
   const { uid } = await requireActiveUser(firebase, request);
   const { db } = firebase;
   if (request.method === 'GET') {
-    const { postId, after } = request.query ?? {};
+    const { postId, after, view } = request.query ?? {};
+    if (view === 'post') return getPost(db, uid, postId);
     return postId === undefined ? listPosts(db, uid, after) : listComments(db, postId, after);
   }
   const { type, postId, text } = request.body ?? {};

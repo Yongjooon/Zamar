@@ -24,9 +24,9 @@ export default function LoginPage() {
     <main className="loginShell">
       <div className="loginLayout">
         <div className="loginBrand">
-          <span className="brandMark" aria-hidden="true">Z<span>.</span></span>
-          <strong>Zamar</strong>
-          <p>찬양팀</p>
+          <span className="brandMark" aria-hidden="true">z.</span>
+          <strong>zamar</strong>
+          <p>함께 준비하는 예배</p>
         </div>
         <section className="loginCard">
           <h1>로그인</h1>

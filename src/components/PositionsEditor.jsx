@@ -5,6 +5,7 @@ import { createWeek } from '../lib/storage.js';
 import Icon from './Icon.jsx';
 import Modal from './Modal.jsx';
 import WeekEditor from './WeekEditor.jsx';
+import { isSunday } from '../../shared/team.js';
 
 export default function PositionsEditor({ weeks, initialSunday, timezone, onSelectSunday, onClose, onSaved }) {
   const [sunday, setSunday] = useState(initialSunday ?? '');
@@ -113,7 +114,7 @@ export default function PositionsEditor({ weeks, initialSunday, timezone, onSele
         </div>
         {adding && (
           <form className="formStack dateCreateForm" onSubmit={addDate}>
-            <label>새 일자 (일요일)<input className="input" type="date" name="sunday" defaultValue={upcomingSunday(new Date(), timezone)} disabled={busy} required /></label>
+            <label>새 일자 (일요일)<input className="input" type="date" name="sunday" defaultValue={!week && isSunday(sunday) ? sunday : upcomingSunday(new Date(), timezone)} disabled={busy} required /></label>
             <div className="actionRow">
               <button className="primaryBtn" type="submit" disabled={busy}>{savingDate ? '추가 중…' : '추가하기'}</button>
               <button className="ghostBtn" type="button" disabled={busy} onClick={() => { setAdding(false); setError(''); }}>취소</button>

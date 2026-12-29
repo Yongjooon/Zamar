@@ -1,87 +1,32 @@
+@font-face { font-family: Pretendard; font-style: normal; font-weight: 45 920; font-display: swap; src: url('/fonts/Pretendard.woff2') format('woff2'); }
+
 :root {
-  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
-  color: var(--ink);
-  background: var(--background);
-  color-scheme: light;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  --background: #f2f6f1;
-  --surface: #fff;
-  --shell: #fcfefb;
-  --ink: #192a22;
-  --muted: #4e6256;
-  --line: #d8e4d9;
-  --field-border: #b8ccbf;
-  --accent: #236247;
-  --action-background: #236247;
-  --accent-dark: #164533;
-  --accent-soft: #e4f0e5;
-  --focus: #387756;
-  --inverse-muted: #d2ebd9;
-  --danger: #9b263f;
-  --brand-background: #164533;
-  --radius: 20px;
-  --tap: 46px;
-  --shadow: 0 5px 16px rgba(22, 56, 39, .06);
+  font-family: Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', sans-serif;
+  color: var(--ink); background: var(--background); color-scheme: light;
+  font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased;
+  --background: #fff; --surface: #fff; --shell: #fff; --ink: #20262d; --muted: #737b85;
+  --line: #e9edf0; --field-border: #e2e7ec; --accent: #07835c; --accent-dark: #07835c;
+  --accent-soft: #eaf8f1; --action-background: #07835c; --tint: #f6f7f9; --focus: #73926d;
+  --danger: #d24444; --brand-background: #25392f; --inverse-muted: #e5eee8;
+  --radius: 13px; --tap: 44px; --shadow: 0 16px 60px #15213514;
 }
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --background: #101814;
-  --surface: #19251e;
-  --shell: #141e18;
-  --ink: #ecf4ed;
-  --muted: #adbfaf;
-  --line: #32483a;
-  --field-border: #526e5a;
-  --accent: #8bcea3;
-  --action-background: #347d58;
-  --accent-dark: #a4dfb8;
-  --accent-soft: #253e2e;
-  --focus: #8bcea3;
-  --inverse-muted: #d2ebd9;
-  --danger: #ff9fb0;
-  --brand-background: #1f5038;
-  --shadow: 0 5px 16px rgba(0, 0, 0, .18);
+:root[data-theme='dark'] {
+  color-scheme: dark; --background: #121416; --surface: #1a1d21; --shell: #121416;
+  --ink: #f3f4f6; --muted: #a0a7b1; --line: #2a2f35; --field-border: #353c44;
+  --accent: #43cf95; --accent-dark: #43cf95; --accent-soft: #19362b; --action-background: #43cf95;
+  --tint: #22262b; --focus: #79b497; --danger: #f17d7d; --brand-background: #30363d;
+  --shadow: 0 16px 60px #0005;
 }
-
 *, *::before, *::after { box-sizing: border-box; }
-
-html {
-  min-height: 100%;
-  scroll-padding-top: 16px;
-  scroll-padding-bottom: 100px;
-}
-
-body {
-  min-height: 100vh;
-  min-height: 100dvh;
-  margin: 0;
-}
-
+html { min-height: 100%; scroll-padding-top: 78px; scroll-padding-bottom: 110px; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; font-size: 14px; line-height: 1.55; letter-spacing: -.25px; }
 html:has(dialog[open]) { overflow: hidden; }
-
 h1, h2, h3, p { margin: 0; }
 a { color: inherit; text-decoration: none; }
-
-button, input, textarea {
-  min-width: 0;
-  font: inherit;
-  color: inherit;
-}
-
-button { cursor: pointer; }
-button:disabled { cursor: default; opacity: .55; }
+button, input, textarea, select { min-width: 0; font: inherit; letter-spacing: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; background: none; border: 0; }
+button:disabled { cursor: default; opacity: .4; }
 svg { flex: none; vertical-align: middle; }
-
-:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-}
-
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 ::selection { background: var(--accent-soft); color: var(--ink); }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
-}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

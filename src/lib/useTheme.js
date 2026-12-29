@@ -16,7 +16,7 @@ export function useTheme() {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
-      'content', theme === 'dark' ? '#101814' : '#fcfefb',
+      'content', theme === 'dark' ? '#121416' : '#ffffff',
     );
   }, [theme]);
 

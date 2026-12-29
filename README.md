@@ -38,6 +38,21 @@
 
 Vercel의 Production에 서버용 Secret `CRON_SECRET`을 설정한 뒤 배포합니다. 예약 시각은 UTC 15:00, 즉 한국 시간 자정입니다. Hobby 플랜에서는 예약 시각부터 최대 1시간 안에 호출될 수 있습니다. `NODE_OPTIONS=--experimental-require-module` 설정도 Production에 유지합니다.
 
+## 알림과 웹 푸시
+
+- 상단 종 모양 버튼에서 알림함을 엽니다. 매주 한국 시간 월요일의 포지션 확인 안내, 찬양 목록 등록·변경, 새 익명 글과 댓글을 알립니다. 모든 활성 팀원이 알림을 받으며, 푸시에는 게시글·댓글 본문이나 작성자 정보를 넣지 않습니다.
+- 알림을 누르면 읽음 상태로 바뀌고 해당 일자 또는 게시글로 이동합니다. 읽은 알림은 어둡게 표시합니다. 개별 삭제·모두 읽음·모두 삭제는 계정별로 저장되며 다른 기기에도 반영됩니다. 알림 삭제는 원글·댓글·포지션·찬양 데이터를 지우지 않습니다.
+- 알림함은 최근 100개를 표시합니다. 일반 알림은 30일, 주간 포지션 안내는 7일 보관합니다. 앱을 여는 시점과 1분 간격, 앱으로 돌아올 때 알림을 갱신합니다. 푸시를 켠 기기에서는 수신 시에도 갱신합니다.
+- 월요일 알림 생성과 미전송 푸시 재시도는 기존 `/api/retention` 일일 Cron을 사용합니다. `CRON_SECRET`과 기존 예약 배포 설정을 유지해야 합니다. 찬양 저장은 `/api/weeks`에서 목록과 알림을 한 트랜잭션으로 저장합니다. 기존 Firestore 규칙을 변경하거나 추가 인덱스를 배포할 필요는 없습니다.
+
+실제 기기 푸시를 사용하려면 Firebase Console의 **프로젝트 설정 → 클라우드 메시징 → 웹 구성 → 웹 푸시 인증서**에서 키 쌍을 생성합니다. **공개 키**를 `VITE_FIREBASE_VAPID_KEY`에, Firebase 웹 앱 설정의 `messagingSenderId`를 `VITE_FIREBASE_MESSAGING_SENDER_ID`에 넣습니다. VAPID 개인 키를 브라우저 환경변수에 넣지 않습니다. 프로젝트의 FCM Registration API와 Firebase Cloud Messaging API를 활성화하고, 현재 Admin 서비스 계정에 메시지 전송 권한이 있는지 확인합니다.
+
+Vercel에는 위 두 공개 변수와 `ZAMAR_PUBLIC_URL=https://운영도메인`을 추가한 뒤 재배포합니다. 공개 URL을 생략하면 Vercel의 `VERCEL_PROJECT_PRODUCTION_URL`을 사용합니다. 기존 `FIREBASE_SERVICE_ACCOUNT_JSON`이 서버 발송에 사용됩니다. 푸시 설정이 없어도 로그인·게시판·찬양·포지션·앱 안 알림함은 사용할 수 있습니다.
+
+사용자는 **내 계정 → 휴대폰 푸시 알림**을 눌러 기기별로 수신을 허용합니다. HTTPS가 필요하며, iPhone/iPad는 iOS/iPadOS 16.4 이상에서 Safari의 **홈 화면에 추가**로 설치한 웹앱을 열어 허용합니다. 앱이 닫혀 있어도 지원 기기에서 알림을 받을 수 있지만, 실제 도착 시각은 브라우저·OS·집중 모드·네트워크 상태의 영향을 받습니다. 이 기기의 푸시 끄기와 로그아웃 시 기기 등록을 해제합니다.
+
+[Firebase 웹 푸시 설정](https://firebase.google.com/docs/cloud-messaging/web/get-started) · [iPhone 홈 화면 웹앱 푸시 안내](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+
 ## 개발과 검사
 
 ```sh
@@ -57,7 +72,7 @@ npx firebase-tools emulators:exec --project demo-zamar --only auth,firestore "np
 
 ## 보안 설정과 운영 점검
 
-- `vercel.json`의 CSP는 앱 자체와 Firebase Authentication·Firestore, YouTube 플레이어에 필요한 출처만 허용합니다. 인라인 스크립트와 `eval`은 허용하지 않습니다. YouTube SDK의 요소 크기 설정을 위해 인라인 스타일은 허용합니다. 외부 사이트의 iframe 삽입, MIME 유형 추측, 카메라·마이크·위치·결제 기능도 차단합니다. `npm run preview`에도 같은 헤더가 적용됩니다. 개발 서버는 HMR을 위해 이 정책을 적용하지 않습니다.
+- `vercel.json`의 CSP는 앱 자체와 Firebase Authentication·Firestore·Cloud Messaging, YouTube 플레이어에 필요한 출처만 허용합니다. 인라인 스크립트와 `eval`은 허용하지 않습니다. YouTube SDK의 요소 크기 설정을 위해 인라인 스타일은 허용합니다. 외부 사이트의 iframe 삽입, MIME 유형 추측, 카메라·마이크·위치·결제 기능도 차단합니다. `npm run preview`에도 같은 헤더가 적용됩니다. 개발 서버는 HMR을 위해 이 정책을 적용하지 않습니다.
 - 이메일·비밀번호 로그인만 사용하므로 [Firebase 공식 안내](https://firebase.google.com/docs/auth/web/custom-dependencies)에 따라 `initializeAuth`에서 기존 로그인 저장 방식은 유지하고 팝업·리디렉션 의존성은 제외합니다. 모바일·Safari에서도 로그인 팝업용 외부 스크립트와 iframe을 미리 불러오지 않으며, CSP의 iframe 출처는 YouTube만 허용합니다.
 - Firebase SDK가 오래된 gRPC 버전을 요구하므로 `overrides`로 `@firebase/firestore`의 `@grpc/grpc-js`를 보안 패치가 포함된 `^1.14.7`로 올립니다. [gRPC 보안 공지](https://github.com/advisories/GHSA-m9gg-hp2v-232j)의 인증서 관련 High 취약점은 1.13.6·1.14.5에서 수정됐습니다. 현재 앱에서 공지의 서버 인증 구성 사용은 확인되지 않았습니다. Firebase가 해당 의존성을 갱신하면 override를 재검토합니다. 의존성 변경 후 `npm audit`와 Firebase 에뮬레이터 통합 검사를 실행합니다.
 - 운영 Firestore 규칙은 [Firebase Console](https://console.firebase.google.com/project/zamar-c9893/firestore)의 규칙 탭에서 로컬 `firestore.rules`와 비교합니다. 사용자 문서의 직접 쓰기 금지, 활성 계정만 팀 정보 조회, 팀장만 편집, 게시판 직접 접근 차단을 확인합니다. 로컬 파일이나 에뮬레이터 검사만으로 운영 배포 상태를 확인할 수는 없습니다.

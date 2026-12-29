@@ -7,19 +7,21 @@ const routes = {
   boardWrite: '#/board/write',
   password: '#/password',
   admin: '#/admin',
+  account: '#/account',
 };
 
-function currentRoute() {
-  if (window.location.hash === '#/chat') return 'board';
-  return Object.keys(routes).find((route) => routes[route] === window.location.hash) ?? 'positions';
+function routeFor(hash) {
+  const path = hash.split('?')[0];
+  if (path === '#/chat') return 'board';
+  return Object.keys(routes).find((route) => routes[route] === path) ?? 'positions';
 }
 
 export function useHashRoute() {
-  const [route, setRouteState] = useState(currentRoute);
+  const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
-    const onChange = () => setRouteState(currentRoute());
+    const onChange = () => setHash(window.location.hash);
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
-  return route;
+  return routeFor(hash);
 }

@@ -34,10 +34,10 @@ async function prune(db, query, stillExpired, childCollections, deadline) {
   return deleted;
 }
 
-export async function pruneExpired(db, now = new Date()) {
+export async function pruneExpired(db, now = new Date(), workTimeMs = WORK_TIME_MS) {
   const cutoff = weekRetentionCutoff(now);
   const expiresBy = Timestamp.fromDate(now);
-  const deadline = Date.now() + WORK_TIME_MS;
+  const deadline = Date.now() + workTimeMs;
   const weeksQuery = db.collection('weeks').where('sunday', '<', cutoff).orderBy('sunday');
   const postsQuery = db.collection('boardPosts').where('expiresAt', '<=', expiresBy).orderBy('expiresAt');
   const [weeks, posts] = await Promise.all([

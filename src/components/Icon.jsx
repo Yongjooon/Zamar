@@ -30,6 +30,8 @@ const paths = {
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5v5l3 2',
   play: 'M8 5.5v13l11-6.5z',
   external: 'M13 5h6v6m0-6-8 8m8 1v5H5V5h5',
+  bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',
+  moon: 'M20 14a8 8 0 0 1-10-10A9 9 0 1 0 20 14Z',
 };
 
 const guitarIcons = new Set(['electricGuitar', 'bass', 'acousticGuitar']);

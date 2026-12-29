@@ -5,6 +5,7 @@ import Icon from './Icon.jsx';
 export default function SetlistPlayer({ songs, playlistKey }) {
   const host = useRef(null);
   const player = useRef(null);
+  const selectedIndex = useRef(0);
   const [selected, setSelected] = useState(0);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState('');
@@ -26,7 +27,7 @@ export default function SetlistPlayer({ songs, playlistKey }) {
             if (!active) return;
             player.current = event.target;
             event.target.getIframe().title = 'Setlist YouTube 플레이어';
-            event.target.cuePlaylist(videoIds, 0);
+            event.target.cuePlaylist(videoIds, selectedIndex.current);
             setReady(true);
           },
           onStateChange(event) {
@@ -59,14 +60,29 @@ export default function SetlistPlayer({ songs, playlistKey }) {
   }, [playlistKey]);
 
   function play(index) {
-    if (!ready || index < 0 || index >= songs.length) return;
+    if (index < 0 || index >= songs.length) return;
+    selectedIndex.current = index;
     setSelected(index);
-    setMessage('');
-    player.current.playVideoAt(index);
+    if (ready && player.current) {
+      setMessage('');
+      player.current.playVideoAt(index);
+    }
   }
 
   return (
     <div className="setlistGrid">
+      <section className="playlistSection" aria-label="찬양 목록">
+        <div className="songOverview"><strong>이번 주 {songs.length}곡</strong><span>예배 순서대로 확인해 보세요</span></div>
+        <ol className="card songList">
+          {songs.map((song, index) => <li key={song.id}>
+            <button className="songButton" type="button" aria-current={index === selected ? 'true' : undefined} onClick={() => play(index)}>
+              <span className="songNumber">{String(index + 1).padStart(2, '0')}</span>
+              <span className="songCopy"><span className="songTitle">{song.title}</span><small>이번 주 찬양</small></span>
+              <span className="songIcon"><Icon name={index === selected ? 'music' : 'chevRight'} /></span>
+            </button>
+          </li>)}
+        </ol>
+      </section>
       <section className="card playerCard" aria-label="YouTube 재생">
         <div className="videoFrame">
           <div className="videoPlaceholder"><Icon name="play" /></div>
@@ -77,26 +93,11 @@ export default function SetlistPlayer({ songs, playlistKey }) {
           {!ready && !message && <p className="weekHint" role="status">플레이어를 불러오는 중…</p>}
           {message && <p className="formError" role="status">{message}</p>}
           <div className="actionRow playerActions">
-            <button className="iconBtn" aria-label="이전 곡" type="button" onClick={() => play(selected - 1)} disabled={!ready || selected === 0}><Icon name="chevLeft" /></button>
-            <button className="iconBtn" aria-label="다음 곡" type="button" onClick={() => play(selected + 1)} disabled={!ready || selected === songs.length - 1}><Icon name="chevRight" /></button>
+            <button className="iconBtn" aria-label="이전 곡" type="button" onClick={() => play(selected - 1)} disabled={selected === 0}><Icon name="chevLeft" /></button>
+            <button className="iconBtn" aria-label="다음 곡" type="button" onClick={() => play(selected + 1)} disabled={selected === songs.length - 1}><Icon name="chevRight" /></button>
             <a className="textBtn" href={youtubeUrl(songs[selected].videoId)} target="_blank" rel="noreferrer">YouTube에서 열기<Icon name="external" /></a>
           </div>
         </div>
-      </section>
-      <section className="card playlistCard">
-        <div className="cardHead"><h2>재생목록</h2><span className="countLabel">{songs.length}곡</span></div>
-        <ol className="songList">
-          {songs.map((song, index) => (
-            <li key={song.id}>
-              <button className="songButton" type="button" disabled={!ready}
-                aria-current={index === selected ? 'true' : undefined} onClick={() => play(index)}>
-                <span className="songNumber">{index + 1}</span>
-                <span className="songTitle">{song.title}</span>
-                <Icon name={index === selected ? 'music' : 'play'} />
-              </button>
-            </li>
-          ))}
-        </ol>
       </section>
     </div>
   );

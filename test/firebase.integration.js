@@ -16,6 +16,10 @@ import accounts from '../api/accounts.js';
 import board from '../api/board.js';
 import retention from '../api/retention.js';
 import weeks from '../api/weeks.js';
+import notifications from '../api/notifications.js';
+import push from '../api/push.js';
+import { notificationRecord, ensureWeeklyReminder } from '../server/notifications.js';
+import { dispatchNotification } from '../server/push.js';
 import { provisionAccount } from '../server/accounts.js';
 import { getFirebaseAdmin } from '../server/firebase-admin.js';
 import { accountEmail } from '../shared/identity.js';
@@ -261,6 +265,105 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     assert.equal((await request(board, 'GET', null, token, { postId: post.id })).status, 404);
     assert.equal((await request(board, 'GET', null, token)).result.posts.some(({ id }) => id === post.id), false);
 
+    // A playlist and its notification commit together; stale or unchanged saves do not notify again.
+    const songSunday = upcomingSunday(new Date(future + 14 * 86400000));
+    await models.db.doc('weeks/' + songSunday).set({ sunday: songSunday, positionCount: 0, positionsRevision: 0, songsRevision: 0 });
+    const songSave = { sunday: songSunday, revision: 0, entries: [{ id: 'song1', title: song.title, videoId: song.videoId }] };
+    assert.equal((await request(weeks, 'POST', songSave)).status, 401);
+    assert.equal((await request(weeks, 'POST', songSave, token)).status, 403);
+    assert.equal((await request(weeks, 'POST', { ...songSave, entries: [{ ...songSave.entries[0], videoId: 'invalid' }] }, adminToken)).status, 400);
+    assert.equal((await request(weeks, 'POST', songSave, adminToken)).status, 200);
+    const songAlertId = 'songs-' + songSunday + '-1';
+    assert.equal((await models.db.doc('notificationEvents/' + songAlertId).get()).exists, true);
+    assert.equal((await request(weeks, 'POST', songSave, adminToken)).status, 409);
+    assert.equal((await request(weeks, 'POST', { ...songSave, revision: 1 }, adminToken)).status, 200);
+    assert.equal((await models.db.doc('notificationEvents/songs-' + songSunday + '-2').get()).exists, false);
+    assert.equal((await request(weeks, 'POST', { ...songSave, revision: 2, entries: [] }, adminToken)).status, 200);
+    assert.equal((await models.db.doc('notificationEvents/songs-' + songSunday + '-3').get()).exists, false);
+
+    assert.equal((await request(notifications, 'GET')).status, 401);
+    await Promise.all([ensureWeeklyReminder(models.db), ensureWeeklyReminder(models.db)]);
+    const inbox = (await request(notifications, 'GET', null, token)).result;
+    assert.equal(inbox.notifications.filter((event) => event.type === 'positions').length, 1);
+    assert.ok(inbox.notifications.some((event) => event.type === 'post'));
+    assert.ok(inbox.notifications.some((event) => event.type === 'comment'));
+    assert.ok(inbox.notifications.some((event) => event.id === songAlertId));
+    assert.deepEqual((await request(notifications, 'GET', null, token, { version: inbox.version })).result, { unchanged: true, version: inbox.version });
+    await assert.rejects(getDocFromServer(docFor(member, 'notificationEvents', songAlertId)), { code: 'permission-denied' });
+    assert.equal((await request(notifications, 'PATCH', { id: songAlertId, uid: adminUser.uid }, token)).status, 200);
+    const changedInbox = (await request(notifications, 'GET', null, token, { version: inbox.version })).result;
+    assert.notEqual(changedInbox.version, inbox.version);
+    assert.ok(changedInbox.notifications.find((event) => event.id === songAlertId).read);
+    assert.equal((await request(notifications, 'GET', null, token)).result.notifications.find((event) => event.id === songAlertId).read, true);
+    assert.equal((await request(notifications, 'GET', null, adminToken)).result.notifications.find((event) => event.id === songAlertId).read, false);
+    assert.equal((await request(notifications, 'PATCH', { all: true }, token)).status, 200);
+    assert.equal((await request(notifications, 'GET', null, token)).result.unreadCount, 0);
+    assert.equal((await request(notifications, 'DELETE', { id: songAlertId }, token)).status, 200);
+    assert.equal((await request(notifications, 'GET', null, token)).result.notifications.some((event) => event.id === songAlertId), false);
+    assert.equal((await request(notifications, 'GET', null, adminToken)).result.notifications.some((event) => event.id === songAlertId), true);
+    assert.equal((await request(notifications, 'DELETE', { all: true }, token)).status, 200);
+    assert.equal((await request(notifications, 'GET', null, token)).result.notifications.length, 0);
+    assert.equal((await request(notifications, 'PATCH', { id: '../invalid' }, token)).status, 400);
+
+    // Exercise device ownership and FCM responses with a fake sender, never contacting real devices.
+    const deviceToken = 'demo-device-member-token-123456789';
+    const adminDeviceToken = 'demo-device-admin-token-123456789';
+    assert.equal((await request(push, 'POST', { token: deviceToken })).status, 401);
+    assert.equal((await request(push, 'POST', { token: 'bad' }, token)).status, 400);
+    assert.equal((await request(push, 'POST', { token: deviceToken, uid: adminUser.uid }, token)).status, 200);
+    assert.equal((await request(push, 'POST', { token: adminDeviceToken }, adminToken)).status, 200);
+    assert.equal((await request(push, 'DELETE', { token: adminDeviceToken }, token)).status, 200);
+    assert.equal((await models.db.collection('pushSubscriptions').get()).size, 2);
+    const pushEventId = 'push-integration-check';
+    await models.db.doc('notificationEvents/' + pushEventId).create(notificationRecord('post', { postId: legacyPost.id }));
+    let calls = 0;
+    const fakeMessaging = { sendEachForMulticast: async (payload) => {
+      calls++;
+      assert.ok(payload.webpush.fcmOptions.link.startsWith('https://zamar.example/#/board?post='));
+      assert.ok(payload.data.href.includes('notice=' + pushEventId));
+      assert.ok(!JSON.stringify(payload.data).includes('익명 본문'));
+      return { responses: payload.tokens.map((value) => value === deviceToken ? { success: true } : { success: false, error: { code: 'messaging/registration-token-not-registered' } }) };
+    } };
+    const options = { messaging: fakeMessaging, origin: 'https://zamar.example' };
+    await dispatchNotification(models.db, pushEventId, options);
+    await dispatchNotification(models.db, pushEventId, options);
+    assert.equal(calls, 1);
+    assert.equal((await models.db.collection('pushSubscriptions').get()).size, 1);
+    assert.equal((await request(notifications, 'GET', null, token)).result.notifications.find((event) => event.id === pushEventId).read, false);
+    assert.equal((await request(board, 'GET', null, token, { view: 'post', postId: legacyPost.id })).status, 200);
+
+    // A transient failure retries only the undelivered device, and a concurrent dispatcher shares its lease.
+    await request(push, 'POST', { token: adminDeviceToken }, adminToken);
+    const retryId = 'push-retry-check';
+    await models.db.doc('notificationEvents/' + retryId).create(notificationRecord('post', { postId: legacyPost.id }));
+    const delivered = [];
+    let retryCalls = 0;
+    let releaseDelivery;
+    let signalStarted;
+    const deliveryStarted = new Promise((resolve) => { signalStarted = resolve; });
+    const release = new Promise((resolve) => { releaseDelivery = resolve; });
+    const retryMessaging = { sendEachForMulticast: async (payload) => {
+      retryCalls++;
+      if (retryCalls === 1) { signalStarted(); await release; }
+      return { responses: payload.tokens.map((value) => {
+        if (value === adminDeviceToken && retryCalls === 1) return { success: false, error: { code: 'messaging/server-unavailable' } };
+        delivered.push(value);
+        return { success: true };
+      }) };
+    } };
+    const firstDelivery = dispatchNotification(models.db, retryId, { messaging: retryMessaging, origin: options.origin });
+    await deliveryStarted;
+    await dispatchNotification(models.db, retryId, { messaging: retryMessaging, origin: options.origin });
+    releaseDelivery();
+    await firstDelivery;
+    assert.equal(retryCalls, 1);
+    assert.equal((await models.db.doc('notificationEvents/' + retryId).get()).data().pushState, 'pending');
+    await dispatchNotification(models.db, retryId, { messaging: retryMessaging, origin: options.origin });
+    assert.equal(retryCalls, 2);
+    assert.equal(delivered.filter((value) => value === deviceToken).length, 1);
+    assert.equal(delivered.filter((value) => value === adminDeviceToken).length, 1);
+    await request(push, 'DELETE', { token: adminDeviceToken }, adminToken);
+
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(accountEmail(loginId), initialPassword));
     await updatePassword(user, changedPassword);
     await assert.rejects(signInWithEmailAndPassword(member.auth, accountEmail(loginId), initialPassword));
@@ -270,6 +373,8 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     await assert.rejects(getDocFromServer(docFor(member, 'weeks', weekDate)), { code: 'permission-denied' });
     assert.equal((await request(board, 'GET', null, token)).status, 401);
     await assert.rejects(models.auth.getUser(account.uid), { code: 'auth/user-not-found' });
+    assert.equal((await models.db.doc('notificationReceipts/' + account.uid).get()).exists, false);
+    assert.equal((await models.db.collection('pushSubscriptions').get()).size, 0);
   } finally {
     await Promise.all([terminate(admin.db), terminate(member.db)]);
     await Promise.all([deleteApp(admin.app), deleteApp(member.app)]);

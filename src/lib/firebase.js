@@ -5,15 +5,17 @@ import {
 } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 
-const options = {
+export const firebaseOptions = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
+if (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID) firebaseOptions.messagingSenderId = import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID;
 
-export const firebaseReady = Object.values(options).every(Boolean);
-const app = firebaseReady ? initializeApp(options) : null;
+export const firebaseReady = ['apiKey', 'authDomain', 'projectId', 'appId'].every((key) => Boolean(firebaseOptions[key]));
+export const firebaseApp = firebaseReady ? initializeApp(firebaseOptions) : null;
+const app = firebaseApp;
 // Password sign-in needs persistence, but no popup/redirect scripts or iframes.
 export const auth = app ? initializeAuth(app, {
   persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],

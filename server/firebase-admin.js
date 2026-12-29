@@ -1,6 +1,7 @@
 import { applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
 
 export function getFirebaseAdmin() {
   const emulator = process.env.FIREBASE_AUTH_EMULATOR_HOST && process.env.FIRESTORE_EMULATOR_HOST;
@@ -23,5 +24,5 @@ export function getFirebaseAdmin() {
     projectId,
     ...(emulator ? {} : { credential: serviceAccount ? cert(serviceAccount) : applicationDefault() }),
   });
-  return { auth: getAuth(app), db: getFirestore(app) };
+  return { auth: getAuth(app), db: getFirestore(app), messaging: getMessaging(app) };
 }

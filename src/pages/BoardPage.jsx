@@ -87,22 +87,28 @@ function Comments({ postId, onAdded }) {
   );
 }
 
-export default function BoardPage({ now, onToast }) {
+export default function BoardPage({ now, onToast, postId }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [openPost, setOpenPost] = useState(null);
+  const [openPost, setOpenPost] = useState(postId ?? null);
   const [deleteId, setDeleteId] = useState(null);
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const request = new AbortController();
-    getPage({}, request.signal).then(setResult).catch((error) => {
+    const detail = postId ? getPage({ postId, view: 'post' }, request.signal).catch((error) => {
+      if (!request.signal.aborted) setError(error.message);
+      return null;
+    }) : Promise.resolve(null);
+    Promise.all([getPage({}, request.signal), detail]).then(([page, target]) => {
+      if (!request.signal.aborted) setResult(target ? { ...page, posts: [target.post, ...page.posts.filter((post) => post.id !== target.post.id)] } : page);
+    }).catch((error) => {
       if (!request.signal.aborted) setError(error.message);
     });
     return () => request.abort();
-  }, []);
+  }, [postId]);
 
   async function refresh(after) {
     if (busy) return;
