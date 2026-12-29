@@ -30,6 +30,7 @@ import { disablePush } from './lib/push.js';
 import { NOTIFICATION_ID } from '../shared/notifications.js';
 import { weekNeighbors } from './lib/weekNavigation.js';
 import { useWeekSwipe } from './lib/useWeekSwipe.js';
+import { useWeekSlide } from './lib/useWeekSlide.js';
 
 const pages = {
   positions: { title: '포지션', description: '이번 주 예배 담당자를 확인하세요.' },
@@ -105,15 +106,19 @@ function TeamApp({ uid, profile, requestedRoute, theme, onToggleTheme }) {
   const kind = route === 'setlist' ? 'songs' : 'positions';
   const result = useWeekEntries(['setlist', 'positions'].includes(route) ? week?.sunday : null, kind);
   const activeEditor = admin && editor?.route === route && (route === 'positions' || editor.sunday === week?.sunday);
+  const { ref: weekSlideRef, transition: slideToWeek } = useWeekSlide(activeEditor ? null : route);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [route]);
 
   function selectWeek(index) {
-    if (!weeks?.[index]) return;
-    setSelectedSunday(weeks[index].sunday);
-    setEditor(null);
+    const next = weeks?.[index];
+    if (!next || next.sunday === week?.sunday) return;
+    void slideToWeek(next.sunday > (week?.sunday ?? selectedSunday) ? 1 : -1, () => {
+      setSelectedSunday(next.sunday);
+      setEditor(null);
+    });
   }
 
   const swipeHandlers = useWeekSwipe((direction) => {
@@ -162,12 +167,14 @@ function TeamApp({ uid, profile, requestedRoute, theme, onToggleTheme }) {
       </p>}
 
       {team && weeks && weeklyPage && !activeEditor && (
-        <>
-          <WeekToolbar weeks={weeks} weekIndex={weekIndex} selectedSunday={selectedSunday} onSelectWeek={selectWeek} />
-          {route === 'positions'
-            ? <PositionsPage week={week} result={result} profile={profile} />
-            : <SetlistPage key={week?.sunday} week={week} result={result} />}
-        </>
+        <div className="weekViewport">
+          <div className="weekSlide" ref={weekSlideRef}>
+            <WeekToolbar weeks={weeks} weekIndex={weekIndex} selectedSunday={selectedSunday} onSelectWeek={selectWeek} />
+            {route === 'positions'
+              ? <PositionsPage week={week} result={result} profile={profile} />
+              : <SetlistPage key={week?.sunday} week={week} result={result} />}
+          </div>
+        </div>
       )}
       {activeEditor && route === 'positions' && <PositionsEditor weeks={weeks ?? []} initialSunday={isSunday(selectedSunday) ? selectedSunday : week?.sunday} timezone={team?.timezone}
         onSelectSunday={setSelectedSunday} onClose={() => setEditor(null)} onSaved={setToast} />}
