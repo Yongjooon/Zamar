@@ -59,30 +59,29 @@ test('renders before the selected week or its entries have loaded', async () => 
     }
     assert.equal(renderToStaticMarkup(createElement(WeekEntries, { kind: 'positions' })), '');
     assert.equal(renderToStaticMarkup(createElement(WeekEntries, { sunday: '2026-11-29', kind: 'songs' })), '');
-    const { default: EscapePage } = await server.ssrLoadModule('/src/pages/EscapePage.jsx');
-    const landing = (profile) => renderToStaticMarkup(createElement(EscapePage, { profile }));
-    assert.match(landing({ loginId: 'jooncode', status: 'active', role: 'user' }), />현황<\/button>/);
-    for (const profile of [undefined, { loginId: 'other', status: 'active', role: 'admin' }, { loginId: 'jooncode', status: 'deleting' }]) {
-      assert.doesNotMatch(landing(profile), />현황<\/button>/);
-    }
-    const { default: EscapePlayPage } = await server.ssrLoadModule('/src/pages/EscapePlayPage.jsx');
-    const game = renderToStaticMarkup(createElement(EscapePlayPage));
-    assert.match(game, />힌트<\/button>/);
-    assert.ok(game.indexOf('>힌트</button>') < game.indexOf('발견한 숫자:'));
-    const { default: EscapeHints } = await server.ssrLoadModule('/src/components/EscapeHints.jsx');
-    const hints = (digits) => renderToStaticMarkup(createElement(EscapeHints, { digits, onClose() {} }));
-    const full = hints(['?', '?', '?', '?']);
-    assert.match(full, />1 \/ 4<\/p>/);
-    assert.match(full, /src="\/escape-hint-1\.png"/);
-    assert.doesNotMatch(full, /힌트 이미지 준비 중/);
-    assert.match(full, /aria-label="이전 힌트"/);
-    assert.match(full, /aria-label="다음 힌트"/);
-    const last = hints(['6', '3', '?', '1']);
-    assert.match(last, />1 \/ 1<\/p>/);
-    assert.match(last, /src="\/escape-hint-3\.png"/);
-    assert.doesNotMatch(last, /src="\/escape-hint-[124]\.png"/);
-    assert.match(last, /aria-label="다음 힌트" disabled=""/);
-    assert.match(hints(['6', '3', '7', '1']), /모든 숫자를 찾았습니다/);
+
+    // A team with no dates can still enter assignment management and add its first date.
+    const { default: PositionsEditor } = await server.ssrLoadModule('/src/components/PositionsEditor.jsx');
+    const manager = renderToStaticMarkup(createElement(PositionsEditor, {
+      weeks: [], timezone: 'Asia/Seoul', onClose() {}, onSaved() {}, onSelectSunday() {},
+    }));
+    assert.match(manager, /일자별 배정 관리/);
+    assert.match(manager, /일자 추가/);
+    assert.match(manager, /등록된 일자가 없습니다/);
+
+    // Feed and composition use separate views; the feed always offers a route to writing.
+    const { default: BoardPage } = await server.ssrLoadModule('/src/pages/BoardPage.jsx');
+    const feed = renderToStaticMarkup(createElement(BoardPage, { now: new Date(), onToast() {} }));
+    assert.match(feed, /최근 글/);
+    assert.match(feed, /href="#\/board\/write"/);
+    assert.match(feed, /작성하기/);
+    assert.doesNotMatch(feed, /<textarea/);
+    const { default: BoardWritePage } = await server.ssrLoadModule('/src/pages/BoardWritePage.jsx');
+    const writer = renderToStaticMarkup(createElement(BoardWritePage, { onToast() {} }));
+    assert.match(writer, /<textarea/);
+    assert.match(writer, /maxLength="1000"/i);
+    assert.match(writer, /목록으로/);
+    assert.match(writer, /글 올리기/);
   } finally {
     await server.close();
   }

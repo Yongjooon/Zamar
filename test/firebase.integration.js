@@ -14,13 +14,11 @@ import {
 } from 'firebase/firestore';
 import accounts from '../api/accounts.js';
 import board from '../api/board.js';
-import escape from '../api/escape.js';
-import escapeAdmin from '../api/escape-admin.js';
 import retention from '../api/retention.js';
+import weeks from '../api/weeks.js';
 import { provisionAccount } from '../server/accounts.js';
 import { getFirebaseAdmin } from '../server/firebase-admin.js';
 import { accountEmail } from '../shared/identity.js';
-import { ESCAPE_CLUES } from '../shared/escape.js';
 import { weekRetentionCutoff } from '../shared/retention.js';
 import { upcomingSunday } from '../src/lib/date.js';
 
@@ -109,108 +107,6 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     assert.equal((await request(accounts, 'POST', { loginId, name: '중복' }, adminToken)).status, 409);
     const user = (await signInWithEmailAndPassword(member.auth, accountEmail(loginId), initialPassword)).user;
     const token = await user.getIdToken();
-    assert.equal((await request(escape, 'GET')).status, 401);
-    assert.equal((await request(escape, 'POST', { action: 'scan', code: '6371', round: 0 }, token)).status, 400);
-    assert.equal((await request(escape, 'POST', { action: 'acknowledge', round: 0 }, token)).status, 409);
-    const scan = (index, round = 0) => request(escape, 'POST', { action: 'scan', code: ESCAPE_CLUES[index].token, round, uid: adminUser.uid }, token);
-    assert.deepEqual((await scan(1)).result.progress.digits, ['?', '3', '?', '?']);
-    assert.equal((await scan(1)).result.alreadyFound, true);
-    assert.equal((await request(escape, 'GET', null, adminToken, { uid: user.uid })).result.progress.found, 0);
-    assert.equal((await request(escape, 'GET', null, token)).result.progress.found, 1);
-    // A separate signed-in session sees the saved state; direct SDK access stays denied.
-    const returning = sdk('returning-escape-player');
-    try {
-      const returningUser = (await signInWithEmailAndPassword(returning.auth, accountEmail(loginId), initialPassword)).user;
-      assert.equal((await request(escape, 'GET', null, await returningUser.getIdToken())).result.progress.found, 1);
-    } finally {
-      await terminate(returning.db);
-      await deleteApp(returning.app);
-    }
-    await assert.rejects(getDocFromServer(docFor(member, 'escapeProgress', user.uid)), { code: 'permission-denied' });
-    await assert.rejects(setDoc(docFor(member, 'escapeProgress', user.uid), { opened: ESCAPE_CLUES.map(({ id }) => id) }), { code: 'permission-denied' });
-    await Promise.all([scan(0), scan(3)]);
-    assert.equal((await request(escape, 'GET', null, token)).result.progress.found, 3);
-    const finished = (await scan(2)).result.progress;
-    assert.equal(finished.complete, true);
-    assert.equal(finished.digits.join(''), '6371');
-    assert.equal((await request(escape, 'GET', null, token)).result.progress.complete, true);
-    const confirmed = await request(escape, 'POST', { action: 'acknowledge', round: 0, uid: adminUser.uid }, token);
-    assert.equal(confirmed.result.progress.round, 0);
-    assert.deepEqual(confirmed.result.progress.digits, ['6', '3', '7', '1']);
-    assert.equal(confirmed.result.progress.acknowledged, true);
-    assert.deepEqual((await request(escape, 'GET', null, token)).result.progress, confirmed.result.progress);
-    assert.equal((await request(escape, 'GET', null, adminToken)).result.progress.acknowledged, false);
-    assert.deepEqual((await request(escape, 'POST', { action: 'acknowledge', round: 0 }, token)).result.progress, confirmed.result.progress);
-    assert.equal((await scan(0)).result.progress.complete, true);
-    assert.equal((await request(escape, 'POST', { action: 'reset', round: 0 }, token)).status, 400);
-    assert.equal((await scan(0, 1)).status, 409);
-    // Game management is reserved for jooncode, including when their team role is user.
-    assert.equal((await request(escapeAdmin, 'GET')).status, 401);
-    assert.equal((await request(escapeAdmin, 'GET', null, token, { loginId: 'jooncode' })).status, 403);
-    assert.equal((await request(escapeAdmin, 'GET', null, adminToken)).status, 403);
-    assert.equal((await request(escapeAdmin, 'POST', { action: 'reset', uid: user.uid, loginId: 'jooncode' }, token)).status, 403);
-    assert.equal((await request(escapeAdmin, 'POST', { action: 'reset', uid: user.uid }, adminToken)).status, 403);
-    const { account: gameManager } = await provisionAccount(models, { loginId: 'jooncode', name: '게임 관리자', password: initialPassword });
-    const manager = sdk('game-manager');
-    try {
-      const managerUser = (await signInWithEmailAndPassword(manager.auth, accountEmail('jooncode'), initialPassword)).user;
-      const managerToken = await managerUser.getIdToken();
-      const status = await request(escapeAdmin, 'GET', null, managerToken);
-      assert.equal(status.status, 200);
-      assert.equal(status.result.accounts[0].uid, gameManager.uid);
-      assert.equal(status.result.accounts[0].loginId, 'jooncode');
-      assert.equal(status.result.accounts.filter(({ uid }) => uid === gameManager.uid).length, 1);
-      assert.equal(status.result.accounts[0].progress.digits.join(''), '????');
-      assert.deepEqual(status.result.accounts.find(({ uid }) => uid === user.uid).progress, confirmed.result.progress);
-      assert.equal(status.result.accounts.find(({ uid }) => uid === adminUser.uid).progress.found, 0);
-      assert.equal((await request(escapeAdmin, 'POST', { action: 'reset', uid: '../bad' }, managerToken)).status, 400);
-      assert.equal((await request(escapeAdmin, 'POST', { action: 'reset', uid: 'missing' }, managerToken)).status, 404);
-      const reset = await request(escapeAdmin, 'POST', { action: 'reset', uid: user.uid }, managerToken);
-      assert.equal(reset.status, 200);
-      assert.deepEqual(reset.result.progress.digits, ['?', '?', '?', '?']);
-      assert.equal(reset.result.progress.round, 1);
-      assert.equal(reset.result.progress.acknowledged, false);
-      assert.equal((await scan(0)).status, 409);
-      assert.equal((await scan(2, 1)).status, 200);
-      const fresh = await request(escapeAdmin, 'GET', null, managerToken);
-      assert.equal(fresh.result.accounts.find(({ uid }) => uid === user.uid).progress.digits.join(''), '??7?');
-      assert.equal(fresh.result.accounts.find(({ uid }) => uid === adminUser.uid).progress.found, 0);
-      // Cooldowns use the authenticated UID, survive another login, and cannot be cleared directly.
-      const trapped = await request(escape, 'POST', { action: 'scan', code: '', round: 1, uid: adminUser.uid }, token);
-      assert.equal(trapped.status, 200);
-      assert.equal(trapped.result.penaltyApplied, true);
-      assert.equal(trapped.result.progress.penaltyCount, 1);
-      assert.equal(trapped.result.progress.scanBlockedUntil - trapped.result.serverNow, 180000);
-      const blocked = await scan(0, 1);
-      assert.equal(blocked.result.scanBlocked, true);
-      assert.equal(blocked.result.progress.digits.join(''), '??7?');
-      const unknownBlocked = await request(escape, 'POST', { action: 'scan', code: 'https://example.com', round: 1 }, token);
-      assert.equal(unknownBlocked.result.scanBlocked, true);
-      assert.equal(unknownBlocked.result.progress.scanBlockedUntil, trapped.result.progress.scanBlockedUntil);
-      const resumed = sdk('returning-blocked-player');
-      try {
-        const resumedUser = (await signInWithEmailAndPassword(resumed.auth, accountEmail(loginId), initialPassword)).user;
-        const saved = await request(escape, 'GET', null, await resumedUser.getIdToken());
-        assert.deepEqual(saved.result.progress, trapped.result.progress);
-      } finally {
-        await terminate(resumed.db);
-        await deleteApp(resumed.app);
-      }
-      await assert.rejects(updateDoc(docFor(member, 'escapeProgress', user.uid), { scanBlockedUntil: 0 }), { code: 'permission-denied' });
-      assert.equal((await request(escape, 'GET', null, adminToken)).result.progress.scanBlockedUntil, 0);
-      const limitedStatus = await request(escapeAdmin, 'GET', null, managerToken);
-      assert.deepEqual(limitedStatus.result.accounts.find(({ uid }) => uid === user.uid).progress, trapped.result.progress);
-      const clearLimit = await request(escapeAdmin, 'POST', { action: 'reset', uid: user.uid }, managerToken);
-      assert.equal(clearLimit.result.progress.scanBlockedUntil, 0);
-      assert.equal(clearLimit.result.progress.penaltyCount, 0);
-      assert.equal((await scan(0, 1)).status, 409);
-      assert.equal((await scan(0, 2)).result.progress.found, 1);
-      await models.db.doc('users/' + gameManager.uid).update({ status: 'deleting' });
-      assert.equal((await request(escapeAdmin, 'GET', null, managerToken)).status, 403);
-    } finally {
-      await terminate(manager.db);
-      await deleteApp(manager.app);
-    }
     assert.equal((await request(accounts, 'GET', null, token)).status, 403);
     assert.equal((await request(accounts, 'DELETE', { uid: account.uid }, token)).status, 403);
     assert.equal((await getDocFromServer(docFor(member, 'users', account.uid))).data().role, 'user');
@@ -284,6 +180,27 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     assert.match(seed(), new RegExp('Imported 0 weeks; skipped ' + retainedSeed.length));
     assert.equal((await getDocFromServer(docFor(member, 'weeks', weekDate, 'songs', 'first'))).exists(), true);
 
+    // Deleting a date removes its assignments and playlist atomically, with admin and revision checks.
+    const weekSong = writeBatch(admin.db);
+    weekSong.update(docFor(admin, 'weeks', newSunday), { songsRevision: 1 });
+    weekSong.set(docFor(admin, 'weeks', newSunday, 'songs', 'first'), song);
+    await weekSong.commit();
+    const deletion = { sunday: newSunday, positionsRevision: 1, songsRevision: 1 };
+    assert.equal((await request(weeks, 'DELETE', deletion)).status, 401);
+    assert.equal((await request(weeks, 'DELETE', deletion, token)).status, 403);
+    assert.equal((await request(weeks, 'DELETE', { ...deletion, sunday: '../bad' }, adminToken)).status, 400);
+    assert.equal((await request(weeks, 'DELETE', { ...deletion, positionsRevision: 0 }, adminToken)).status, 409);
+    assert.equal((await request(weeks, 'DELETE', { ...deletion, songsRevision: 0 }, adminToken)).status, 409);
+    const deletedWeek = models.db.doc('weeks/' + newSunday);
+    assert.equal((await deletedWeek.collection('positions').get()).size, 11);
+    assert.equal((await deletedWeek.collection('songs').get()).size, 1);
+    assert.deepEqual(await request(weeks, 'DELETE', deletion, adminToken), { status: 200, result: { deleted: true } });
+    assert.equal((await deletedWeek.get()).exists, false);
+    assert.equal((await deletedWeek.collection('positions').get()).size, 0);
+    assert.equal((await deletedWeek.collection('songs').get()).size, 0);
+    assert.equal((await request(weeks, 'DELETE', deletion, adminToken)).status, 404);
+    assert.equal((await getDocFromServer(docFor(member, 'weeks', weekDate, 'songs', 'first'))).exists(), true);
+
     assert.equal((await request(board, 'GET')).status, 401);
     assert.equal((await request(board, 'POST', { type: 'post', text: '  ' }, token)).status, 400);
     const created = await request(board, 'POST', { type: 'post', text: '익명 본문', author: '테스트' }, token);
@@ -350,7 +267,6 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     await signInWithEmailAndPassword(member.auth, accountEmail(loginId), changedPassword);
     assert.equal((await request(accounts, 'DELETE', { uid: account.uid }, adminToken)).status, 200);
     assert.equal((await request(accounts, 'DELETE', { uid: account.uid }, adminToken)).status, 200);
-    assert.equal((await models.db.collection('escapeProgress').doc(account.uid).get()).exists, false);
     await assert.rejects(getDocFromServer(docFor(member, 'weeks', weekDate)), { code: 'permission-denied' });
     assert.equal((await request(board, 'GET', null, token)).status, 401);
     await assert.rejects(models.auth.getUser(account.uid), { code: 'auth/user-not-found' });

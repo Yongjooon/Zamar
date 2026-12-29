@@ -10,16 +10,15 @@ function savedTheme() {
   }
 }
 
-export function useTheme(forceDark = false) {
+export function useTheme() {
   const [theme, setTheme] = useState(savedTheme);
-  const activeTheme = forceDark ? 'dark' : theme;
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = activeTheme;
+    document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
-      'content', activeTheme === 'dark' ? '#101814' : '#fcfefb',
+      'content', theme === 'dark' ? '#101814' : '#fcfefb',
     );
-  }, [activeTheme]);
+  }, [theme]);
 
   function toggleTheme() {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';

@@ -315,6 +315,10 @@
 .editorGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 14px; }
 .editorRow { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
 .editorRow legend { padding-inline: 4px; font-size: 13px; color: var(--muted); }
+.positionsDateToolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; }
+.positionsDateToolbar > label { flex: 1 1 240px; max-width: 380px; gap: 6px; font-size: 14px; font-weight: 690; }
+.dateCreateForm { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-soft); }
+.dateCreateForm > label { max-width: 320px; }
 .row {
   display: flex;
   align-items: center;
@@ -326,7 +330,7 @@
 }
 .entryLabel { min-width: 0; overflow-wrap: anywhere; }
 .wrapRow { flex-wrap: wrap; }
-.adminGrid, .adminForms { display: grid; align-items: start; gap: 18px; }
+.adminGrid { display: grid; align-items: start; gap: 18px; }
 .adminGrid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 
 .setlistGrid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -362,7 +366,10 @@
 .songNumber { color: var(--muted); min-width: 22px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
 .songTitle { overflow-wrap: anywhere; font-weight: 660; font-size: 14px; }
 
-.boardGrid { display: grid; grid-template-columns: minmax(245px, .85fr) minmax(0, 1.5fr); gap: 20px; align-items: start; }
+.boardGrid { display: grid; gap: 20px; }
+.boardWriteAction { display: flex; justify-content: flex-end; }
+.boardWriteAction .primaryBtn { min-width: 160px; }
+.boardComposerActions { justify-content: space-between; }
 .boardFeed { display: grid; gap: 12px; min-width: 0; }
 .feedHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .retentionNotice {
@@ -438,67 +445,6 @@
 .themeSwitchTrack > span { width: 20px; height: 20px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform 150ms; }
 .themeSwitch[aria-checked="true"] .themeSwitchTrack { background: var(--action-background); }
 .themeSwitch[aria-checked="true"] .themeSwitchTrack > span { transform: translateX(18px); }
-
-.escapePage {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 100dvh;
-  padding: 100px 24px;
-  background: radial-gradient(ellipse at 50% 45%, #20372a 0%, #101814 65%);
-  color: #ecf4ed;
-  color-scheme: dark;
-  text-align: center;
-}
-.escapeBack { position: absolute; top: max(24px, env(safe-area-inset-top)); left: max(24px, env(safe-area-inset-left)); min-height: var(--tap); display: inline-flex; align-items: center; color: #adbfaf; font-size: 14px; }
-.escapeBack:hover { color: #ecf4ed; }
-.escapeMessage { display: grid; gap: 22px; }
-.escapeMessage h1 { font-size: clamp(32px, 7vw, 72px); font-weight: 760; letter-spacing: -.04em; word-break: keep-all; }
-.escapeMessage p { color: #adbfaf; font-size: clamp(14px, 2.5vw, 18px); letter-spacing: .22em; }
-.escapeStart { justify-self: center; display: inline-flex; align-items: center; justify-content: center; gap: 20px; min-height: 50px; padding: 12px 28px; border: 1px solid #526e5a; border-radius: 999px; color: #c9e8d3; font-size: 18px; letter-spacing: .14em; transition: background-color 150ms, border-color 150ms; }
-.escapeStart:hover { background: #253e2e; border-color: #8bcea3; }
-.escapeStatusButton { justify-self: center; min-height: var(--tap); padding: 10px 24px; border: 1px solid #526e5a; border-radius: 999px; color: #c9e8d3; }
-.escapeStatusButton:hover { background: #253e2e; border-color: #8bcea3; }
-.escapeStatus { width: min(720px, calc(100% - 32px)); text-align: left; }
-.escapeStatusToolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.escapeStatusList { display: grid; gap: 12px; }
-.escapeStatusRow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.escapeStatusIdentity, .escapeStatusProgress { display: grid; gap: 6px; }
-.escapeStatusIdentity { overflow-wrap: anywhere; }
-.escapeStatusProgress { text-align: center; }
-.escapeStatusDigits { font: 600 clamp(20px, 5vw, 28px)/1.2 monospace; letter-spacing: .08em; }
-.escapeStatusRow > button { padding-inline: 10px; }
-.escapePlayPage { padding: 100px max(20px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
-.escapeGame { display: grid; justify-items: center; gap: 26px; width: min(100%, 700px); }
-.escapeHintButton { min-height: var(--tap); padding: 10px 24px; border: 1px solid #526e5a; border-radius: 999px; color: #c9e8d3; }
-.escapeHintButton:hover { background: #253e2e; border-color: #8bcea3; }
-.escapeHints { width: min(640px, calc(100% - 32px)); }
-.escapeHintCarousel { display: grid; gap: 16px; min-width: 0; text-align: center; border-radius: 12px; }
-.escapeHintViewport { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; height: min(48dvh, 380px); width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--background); touch-action: pan-y; }
-.escapeHintImage { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; }
-.escapeHintPlaceholder { display: grid; justify-items: center; gap: 14px; padding: 24px; color: var(--muted); }
-.escapeHintPlaceholder > span { display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 50%; font-size: 32px; }
-.escapeHintControls { display: flex; align-items: center; justify-content: center; gap: 24px; }
-.escapeHintControls p { min-width: 60px; font-variant-numeric: tabular-nums; }
-.escapeCode { display: flex; justify-content: center; gap: clamp(12px, 4vw, 20px); }
-.escapeCode > span { display: grid; place-items: center; width: clamp(48px, 13vw, 68px); height: clamp(60px, 16vw, 80px); border: 1px solid #526e5a; border-radius: 14px; background: #19251e; color: #d7eddf; font: 500 clamp(30px, 7vw, 42px)/1 Georgia, serif; box-shadow: 0 4px 20px rgba(0, 0, 0, .15); }
-.escapeCode > .isRevealed { border-color: #a4dfb8; color: #c9eed6; background: #253e2e; }
-.escapeProgress, .escapeNotice { color: #adbfaf; font-size: 14px; line-height: 1.6; }
-.escapeCompleteMessage { display: grid; justify-items: center; gap: 18px; padding: 14px 0; text-align: center; line-height: 1.6; }
-.escapeCompleteMessage > svg { width: 50px; height: 50px; padding: 10px; border-radius: 50%; color: #a4dfb8; background: #253e2e; }
-.escapeCompleteMessage > strong { font-size: 34px; letter-spacing: .25em; padding-left: .25em; color: #a4dfb8; }
-.escapeScene { position: relative; width: 100%; overflow: hidden; border: 1px solid #32483a; border-radius: 20px; }
-.escapeScene.isComplete { border-color: #d8bc70; box-shadow: 0 0 36px rgba(246, 212, 132, .18); }
-.escapePath { display: block; width: 100%; height: auto; }
-.escapeClear { position: absolute; inset: auto 0 0; padding: 32px 16px 20px; background: linear-gradient(transparent, rgba(16, 24, 20, .85)); color: #fff0bd; font-size: clamp(28px, 8vw, 48px); font-weight: 800; letter-spacing: .18em; text-indent: .18em; text-shadow: 0 0 24px rgba(255, 224, 149, .75); }
-.escapeCapture { display: inline-flex; justify-content: center; align-items: center; gap: 10px; min-height: 54px; width: min(100%, 260px); padding: 14px 24px; border: 1px solid #8bcea3; border-radius: 14px; background: #a4dfb8; color: #101814; font-size: 16px; font-weight: 750; transition: background-color 150ms; }
-.escapeCapture:hover:not(:disabled) { background: #c9eed6; }
-.escapeScanResult { display: grid; gap: 10px; width: 100%; padding: 18px; border: 1px solid #32483a; border-radius: 14px; background: #19251e; color: #c9e8d3; text-align: left; }
-.escapeScanResult p { white-space: pre-wrap; overflow-wrap: anywhere; color: #ecf4ed; font-size: 14px; line-height: 1.6; max-height: 200px; overflow: auto; }
-.qrDialog { max-height: 90dvh; }
-.qrViewfinder { position: relative; aspect-ratio: 1; width: 100%; overflow: hidden; border-radius: 14px; background: #080d0a; }
-.qrViewfinder video { display: block; width: 100%; height: 100%; object-fit: contain; }
-.qrGuide { position: absolute; inset: 18%; border: 2px solid #a4dfb8; border-radius: 14px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .25); pointer-events: none; }
 
 .toast {
   position: fixed;

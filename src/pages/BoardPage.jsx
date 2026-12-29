@@ -95,7 +95,6 @@ export default function BoardPage({ now, onToast }) {
   const [deleteId, setDeleteId] = useState(null);
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
-  const [postError, setPostError] = useState('');
 
   useEffect(() => {
     const request = new AbortController();
@@ -122,25 +121,6 @@ export default function BoardPage({ now, onToast }) {
       }
     } catch (error) {
       setError(error.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function postMessage(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const text = new FormData(form).get('text').trim();
-    if (!text || busy) return;
-    setBusy(true);
-    setPostError('');
-    try {
-      const { post } = await apiRequest('/api/board', { authorized: true, method: 'POST', data: { type: 'post', text } });
-      setResult((current) => ({ posts: [post, ...(current?.posts ?? [])], next: current?.next ?? null }));
-      form.reset();
-      onToast('익명 글을 올렸습니다.');
-    } catch (error) {
-      setPostError(error.message);
     } finally {
       setBusy(false);
     }
@@ -174,19 +154,6 @@ export default function BoardPage({ now, onToast }) {
 
   return (
     <div className="boardGrid">
-      <section className="card boardComposer">
-        <div className="cardHead"><h2>새 글 쓰기</h2></div>
-        <div className="padded formStack">
-          <p className="retentionNotice"><Icon name="clock" /><span>글과 댓글은 익명으로 표시되며, 게시글 작성 한 달 뒤 글과 댓글이 함께 자동 삭제됩니다.</span></p>
-          <form className="formStack" onSubmit={postMessage}>
-            <label>익명 글<textarea className="input boardInput" name="text" rows={4} maxLength={1000}
-              placeholder="팀에 나누고 싶은 이야기를 적어 주세요." required /></label>
-            {postError && <p className="formError" role="alert">{postError}</p>}
-            <button className="primaryBtn" type="submit" disabled={busy || (!result && !error)}><Icon name="edit" />글 올리기</button>
-          </form>
-        </div>
-      </section>
-
       <section className="boardFeed" aria-labelledby="board-feed-heading">
         <div className="feedHeader">
           <h2 id="board-feed-heading">최근 글</h2>
@@ -221,6 +188,10 @@ export default function BoardPage({ now, onToast }) {
         ))}
         {result?.next && <button className="ghostBtn" type="button" onClick={() => refresh(result.next)} disabled={busy || deleting}>이전 글 더 보기</button>}
       </section>
+
+      <div className="boardWriteAction">
+        <a className="primaryBtn" href="#/board/write"><Icon name="edit" />작성하기</a>
+      </div>
 
       {deleteId && (
         <Modal title="이 글을 삭제할까요?" dismissible={!deleting} onClose={() => setDeleteId(null)}>

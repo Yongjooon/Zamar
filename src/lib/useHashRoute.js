@@ -4,10 +4,9 @@ const routes = {
   positions: '#/',
   setlist: '#/setlist',
   board: '#/board',
+  boardWrite: '#/board/write',
   password: '#/password',
   admin: '#/admin',
-  escape: '#/escape',
-  escapePlay: '#/escape/play',
 };
 
 function currentRoute() {

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../lib/session.js';
-import { saveTeam } from '../lib/storage.js';
 import Modal from '../components/Modal.jsx';
 
 const accountActions = {
@@ -15,15 +14,13 @@ function getAccounts(after, signal) {
   });
 }
 
-export default function AdminPage({ team, onToast }) {
+export default function AdminPage({ onToast }) {
   const [result, setResult] = useState(null);
   const [after, setAfter] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [createError, setCreateError] = useState('');
-  const [teamError, setTeamError] = useState('');
-  const [savingTeam, setSavingTeam] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [actionError, setActionError] = useState('');
   const action = pendingAction && accountActions[pendingAction.type];
@@ -103,21 +100,6 @@ export default function AdminPage({ team, onToast }) {
     }
   }
 
-  async function updateTeam(event) {
-    event.preventDefault();
-    const { teamName, timezone } = Object.fromEntries(new FormData(event.currentTarget));
-    setSavingTeam(true);
-    setTeamError('');
-    try {
-      await saveTeam(teamName.trim(), timezone.trim());
-      onToast('팀 설정을 저장했습니다.');
-    } catch (error) {
-      setTeamError(error.message);
-    } finally {
-      setSavingTeam(false);
-    }
-  }
-
   return (
     <div className="adminGrid">
       <section className="card adminAccounts">
@@ -140,27 +122,16 @@ export default function AdminPage({ team, onToast }) {
           {after && <button className="ghostBtn" type="button" disabled={busy || loadingMore} onClick={more}>더 보기</button>}
         </div>
       </section>
-      <div className="adminForms">
-        <section className="card">
-          <div className="cardHead"><h2>계정 추가</h2></div>
-          <form className="formStack padded" onSubmit={create}>
-            <p className="weekHint">새 계정은 팀원으로 생성됩니다.</p>
-            <label>아이디<input name="loginId" className="input" autoCapitalize="none" spellCheck={false} minLength={3} maxLength={40} placeholder="영문·숫자, 점, 밑줄, 하이픈" required /></label>
-            <label>이름<input name="name" className="input" maxLength={60} required /></label>
-            {createError && <p className="formError" role="alert">{createError}</p>}
-            <button className="primaryBtn" type="submit" disabled={busy || loadingMore}>계정 만들기</button>
-          </form>
-        </section>
-        <section className="card">
-          <div className="cardHead"><h2>팀 설정</h2></div>
-          <form className="formStack padded" onSubmit={updateTeam}>
-            <label>팀 이름<input className="input" name="teamName" defaultValue={team.teamName} maxLength={80} required /></label>
-            <label>시간대<input className="input" name="timezone" defaultValue={team.timezone} maxLength={64} required /></label>
-            {teamError && <p className="formError" role="alert">{teamError}</p>}
-            <button className="primaryBtn" type="submit" disabled={savingTeam}>팀 설정 저장</button>
-          </form>
-        </section>
-      </div>
+      <section className="card">
+        <div className="cardHead"><h2>계정 추가</h2></div>
+        <form className="formStack padded" onSubmit={create}>
+          <p className="weekHint">새 계정은 팀원으로 생성됩니다.</p>
+          <label>아이디<input name="loginId" className="input" autoCapitalize="none" spellCheck={false} minLength={3} maxLength={40} placeholder="영문·숫자, 점, 밑줄, 하이픈" required /></label>
+          <label>이름<input name="name" className="input" maxLength={60} required /></label>
+          {createError && <p className="formError" role="alert">{createError}</p>}
+          <button className="primaryBtn" type="submit" disabled={busy || loadingMore}>계정 만들기</button>
+        </form>
+      </section>
       {pendingAction && (
         <Modal title={action.title} dismissible={!busy} onClose={() => setPendingAction(null)}>
           <p className="weekHint">{pendingAction.account.name} ({pendingAction.account.loginId}) {action.description}</p>

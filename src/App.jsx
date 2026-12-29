@@ -5,21 +5,21 @@ import './App.css';
 import AppShell from './components/AppShell.jsx';
 import Icon from './components/Icon.jsx';
 import Toast from './components/Toast.jsx';
+import PositionsEditor from './components/PositionsEditor.jsx';
 import WeekEditor from './components/WeekEditor.jsx';
 import WeekToolbar from './components/WeekToolbar.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import BoardPage from './pages/BoardPage.jsx';
-import EscapePage from './pages/EscapePage.jsx';
-import EscapePlayPage from './pages/EscapePlayPage.jsx';
+import BoardWritePage from './pages/BoardWritePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import PasswordPage from './pages/PasswordPage.jsx';
 import PositionsPage from './pages/PositionsPage.jsx';
 import SetlistPage from './pages/SetlistPage.jsx';
 
-import { findCurrentWeekIndex, upcomingSunday } from './lib/date.js';
+import { findCurrentWeekIndex } from './lib/date.js';
 import { auth, firebaseReady } from './lib/firebase.js';
 import { useSession } from './lib/session.js';
-import { createWeek, useTeam, useWeekEntries } from './lib/storage.js';
+import { useTeam, useWeekEntries } from './lib/storage.js';
 import { useHashRoute } from './lib/useHashRoute.js';
 import { useTheme } from './lib/useTheme.js';
 
@@ -27,6 +27,7 @@ const pages = {
   positions: { title: '포지션 배정', description: '주차별 예배 담당자를 확인하세요.' },
   setlist: { title: 'Setlist', description: '주차별 찬양곡을 확인하고 재생하세요.' },
   board: { title: '익명 게시판' },
+  boardWrite: { title: '익명 글 작성' },
   password: { title: '비밀번호 변경' },
   admin: { title: '관리자' },
 };
@@ -54,37 +55,6 @@ function AuthenticatedApp({ requestedRoute, theme, onToggleTheme }) {
     theme={theme} onToggleTheme={onToggleTheme} />;
 }
 
-function NewWeekForm({ initialDate, onCreated, onClose }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function submit(event) {
-    event.preventDefault();
-    if (busy) return;
-    const sunday = new FormData(event.currentTarget).get('sunday');
-    setBusy(true);
-    setError('');
-    try {
-      await createWeek(sunday);
-      onCreated(sunday);
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="card compactCard">
-      <div className="cardHead"><h2>일요일 선택</h2><button className="ghostBtn" type="button" onClick={onClose} disabled={busy}>닫기</button></div>
-      <form className="formStack padded" onSubmit={submit}>
-        <label>일요일<input className="input" name="sunday" type="date" defaultValue={initialDate} required /></label>
-        {error && <p className="formError" role="alert">{error}</p>}
-        <button className="primaryBtn" type="submit" disabled={busy}>{busy ? '추가 중…' : '주차 추가'}</button>
-      </form>
-    </section>
-  );
-}
-
 function TeamApp({ profile, requestedRoute, theme, onToggleTheme }) {
   const admin = profile.role === 'admin';
   const route = requestedRoute === 'admin' && !admin ? 'positions' : requestedRoute;
@@ -104,7 +74,7 @@ function TeamApp({ profile, requestedRoute, theme, onToggleTheme }) {
   const week = weeks?.[weekIndex];
   const kind = route === 'setlist' ? 'songs' : 'positions';
   const result = useWeekEntries(['setlist', 'positions'].includes(route) ? week?.sunday : null, kind);
-  const activeEditor = admin && editor?.route === route && editor.sunday === week?.sunday ? editor.type : null;
+  const activeEditor = admin && editor?.route === route && (route === 'positions' || editor.sunday === week?.sunday);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -116,30 +86,21 @@ function TeamApp({ profile, requestedRoute, theme, onToggleTheme }) {
     setEditor(null);
   }
 
-  function openEditor(type) {
-    setEditor({ type, route, sunday: week?.sunday });
+  function openEditor() {
+    setEditor({ route, sunday: week?.sunday });
     window.scrollTo({ top: 0 });
   }
 
-  function finishedWeek(sunday) {
-    setSelectedSunday(sunday);
-    setEditor(null);
-    setToast('새 주차를 추가했습니다.');
-  }
-
   const weeklyPage = route === 'positions' || route === 'setlist';
-  const needsTeam = weeklyPage || route === 'admin';
-  if (route === 'escape') return <EscapePage profile={profile} />;
-  if (route === 'escapePlay') return <EscapePlayPage />;
-
+  const needsTeam = weeklyPage;
   const { title, description } = pages[route];
 
   return (
-    <AppShell teamName={team?.teamName ?? 'Zamar'} profile={profile} route={route}
+    <AppShell teamName={team?.teamName ?? 'Zamar'} profile={profile} route={route === 'boardWrite' ? 'board' : route}
       theme={theme} onToggleTheme={onToggleTheme}
       onNavigate={() => setEditor(null)} onLogout={() => signOut(auth)}>
       <header className="pageHeader">
-        <h1>{activeEditor === 'new' ? '주차 추가' : activeEditor === 'edit' ? title + ' 편집' : title}</h1>
+        <h1>{activeEditor ? route === 'positions' ? '배정 편집' : title + ' 편집' : title}</h1>
         {description && !activeEditor && <p>{description}</p>}
       </header>
       {needsTeam && error && <p className="statusBanner formError" role="alert">{error}</p>}
@@ -148,26 +109,23 @@ function TeamApp({ profile, requestedRoute, theme, onToggleTheme }) {
       {team && weeks && weeklyPage && !activeEditor && (
         <>
           <WeekToolbar weeks={weeks} weekIndex={weekIndex} onSelectWeek={selectWeek}>
-            {admin && (week || route === 'positions') && <>
-              {week && <button className="ghostBtn" type="button" onClick={() => openEditor('edit')}>
+            {admin && (week || route === 'positions') && <button className="ghostBtn" type="button" onClick={openEditor}>
                 <Icon name="edit" />{route === 'positions' ? '배정 편집' : '곡 편집'}
-              </button>}
-              {route === 'positions' && <button className="primaryBtn" type="button" onClick={() => openEditor('new')}>
-                <Icon name="plus" />주차 추가
-              </button>}
-            </>}
+            </button>}
           </WeekToolbar>
           {route === 'positions'
             ? <PositionsPage week={week} result={result} />
             : <SetlistPage key={week?.sunday} week={week} result={result} />}
         </>
       )}
-      {activeEditor === 'edit' && <WeekEditor key={route + week.sunday} sunday={week.sunday} kind={kind} onClose={() => setEditor(null)} onSaved={setToast} />}
-      {activeEditor === 'new' && <NewWeekForm initialDate={upcomingSunday(now, team?.timezone)} onCreated={finishedWeek} onClose={() => setEditor(null)} />}
+      {activeEditor && route === 'positions' && <PositionsEditor weeks={weeks ?? []} initialSunday={week?.sunday} timezone={team?.timezone}
+        onSelectSunday={setSelectedSunday} onClose={() => setEditor(null)} onSaved={setToast} />}
+      {activeEditor && route === 'setlist' && <WeekEditor key={week.sunday} sunday={week.sunday} kind="songs" onClose={() => setEditor(null)} onSaved={setToast} />}
 
       {route === 'board' && <BoardPage now={now} onToast={setToast} />}
+      {route === 'boardWrite' && <BoardWritePage onToast={setToast} />}
       {route === 'password' && <PasswordPage onToast={setToast} />}
-      {team && route === 'admin' && <AdminPage team={team} onToast={setToast} />}
+      {route === 'admin' && <AdminPage onToast={setToast} />}
       <Toast message={toast} onClose={() => setToast('')} />
     </AppShell>
   );
@@ -175,7 +133,7 @@ function TeamApp({ profile, requestedRoute, theme, onToggleTheme }) {
 
 export default function App() {
   const requestedRoute = useHashRoute();
-  const { theme, toggleTheme } = useTheme(['escape', 'escapePlay'].includes(requestedRoute));
+  const { theme, toggleTheme } = useTheme();
   if (!firebaseReady) return <StatusPage message="Firebase 연결 설정이 필요합니다. 개발자 또는 관리자에게 문의해 주세요." />;
   return <AuthenticatedApp requestedRoute={requestedRoute} theme={theme} onToggleTheme={toggleTheme} />;
 }

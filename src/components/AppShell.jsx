@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import Icon from './Icon.jsx';
 import Modal from './Modal.jsx';
 
@@ -20,7 +20,6 @@ function NavigationLinks({ route, links, onNavigate }) {
 
 export default function AppShell({ teamName, profile, route, theme, onToggleTheme, onNavigate, onLogout, children }) {
   const [accountOpen, setAccountOpen] = useState(false);
-  const brandClicks = useRef(0);
   const accountLinks = [
     { route: 'password', href: '#/password', title: '비밀번호 변경', icon: 'lock' },
     ...(profile.role === 'admin' ? [
@@ -33,17 +32,6 @@ export default function AppShell({ teamName, profile, route, theme, onToggleThem
     onNavigate();
   }
 
-  function clickBrand(event) {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    brandClicks.current += 1;
-    if (brandClicks.current === 10) {
-      event.preventDefault();
-      brandClicks.current = 0;
-      window.location.hash = '#/escape';
-    }
-    navigate();
-  }
-
   return (
     <div className="app">
       <a className="skipLink" href="#main-content" onClick={(event) => {
@@ -51,7 +39,7 @@ export default function AppShell({ teamName, profile, route, theme, onToggleThem
         document.getElementById('main-content')?.focus();
       }}>본문으로 이동</a>
       <header className="workspaceRail">
-        <a className="brand" href="#/" aria-label={teamName + ' 홈'} onClick={clickBrand}>
+        <a className="brand" href="#/" aria-label={teamName + ' 홈'} onClick={navigate}>
           <span className="brandMark" aria-hidden="true">Z<span>.</span></span>
           <span className="brandText">{teamName}</span>
         </a>

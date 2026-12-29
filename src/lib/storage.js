@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, getDocFromServer, getDocsFromServer, onSnapshot, orderBy, query, runTransaction, setDoc, where } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocsFromServer, onSnapshot, orderBy, query, runTransaction, where } from 'firebase/firestore';
 import { weekRetentionCutoff } from '../../shared/retention.js';
-import { isSunday, isTimeZone, MAX_ENTRIES, POSITION_ROLES } from '../../shared/team.js';
+import { isSunday, MAX_ENTRIES, POSITION_ROLES } from '../../shared/team.js';
 import { db } from './firebase.js';
 
 export function useTeam(now) {
@@ -95,11 +95,4 @@ export async function saveWeekEntries(sunday, kind, originalIds, revision, entri
       ...(kind === 'positions' ? { positionCount: entries.length } : {}),
     });
   });
-}
-
-export async function saveTeam(teamName, timezone) {
-  if (!teamName || teamName.length > 80 || !isTimeZone(timezone)) {
-    throw new Error('팀 이름과 올바른 시간대(예: Asia/Seoul)를 입력해 주세요.');
-  }
-  await setDoc(doc(db, 'config', 'team'), { teamName, timezone });
 }
