@@ -86,21 +86,21 @@
 .editorGrid { display: grid; gap: 15px; }
 .editorRow { min-width: 0; margin: 0; padding: 15px; border: 1px solid var(--line); border-radius: 11px; }
 .editorRow legend { padding: 0 4px; font-size: 11px; color: var(--accent); }
-.positionsDateToolbar { display: grid; gap: 13px; }
-.positionsDateToolbar > label { gap: 7px; }
-.positionsDateToolbar > .actionRow { justify-content: flex-end; }
+.positionsDateToolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+.positionsDateToolbar > label { gap: 7px; min-width: 0; }
+.positionsDateToolbar > .actionRow { justify-content: flex-end; flex-wrap: nowrap; }
 .dateCreateForm { padding: 14px; border: 1px solid var(--line); border-radius: 11px; background: var(--tint); }
 .dateIconButton { width: 44px; height: 44px; padding: 0; }
 .dateIconButton svg { width: 19px; height: 19px; }
 .positionEditorActions { justify-content: flex-end; }
 .positionEditorActions .ghostBtn, .positionEditorActions .primaryBtn { padding-inline: 11px; }
+.positionEditorFooter > .primaryBtn { flex: 1; min-width: 120px; }
 .assigneePicker { display: grid; gap: 7px; min-width: 0; }
 .assigneeLabel { font-size: 12px; font-weight: 550; }
 .assigneeLabel small { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 5px; }
 .assigneeTrigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
 .assigneeTrigger span { overflow-wrap: anywhere; }
 .assigneeTrigger svg { width: 17px; height: 17px; color: var(--muted); }
-.assigneeDropdown { border: 1px solid var(--field-border); border-radius: 10px; background: var(--surface); overflow: hidden; }
 .assigneeOptions { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
 .assigneeOptions > .weekHint { padding: 15px; }
 .assigneeOption { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 46px; padding: 10px 12px; text-align: left; font-size: 13px; }
@@ -112,8 +112,8 @@
 .assigneeCheck svg { width: 15px; height: 15px; }
 .assigneeOption small { font-size: 10px; color: var(--muted); }
 .assigneeUnavailable { margin-left: auto; }
-.assigneeFooter { display: grid; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
-.assigneeFooter .ghostBtn { justify-self: end; min-height: 36px; padding: 7px 12px; }
+.assigneeModalActions { justify-content: space-between; flex-shrink: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.assigneeModalActions > .primaryBtn { min-width: 120px; }
 .congregationPreview { display: grid; gap: 9px; padding: 15px; background: var(--tint); border: 1px solid var(--line); border-radius: 11px; }
 .congregationPreview strong { font-size: 13px; }
 .congregationPreview small { color: var(--muted); font-size: 11px; font-weight: 400; margin-left: 6px; }
@@ -179,6 +179,13 @@
 .dialogHead h2 { font-size: 18px; letter-spacing: -.6px; }
 .dialogBody { overflow: auto; overscroll-behavior: contain; padding: 7px 22px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 14px; min-height: 0; }
 .dialogActions { justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--line); }
+.assigneeDialog { width: calc(100% - 32px); max-width: 440px; max-height: 80dvh; margin: auto; }
+.assigneeDialog .dialogLayout { border-radius: 18px; border: 1px solid var(--line); }
+.assigneeDialog .dialogLayout::before { display: none; }
+.assigneeDialog .dialogHead { flex-shrink: 0; padding-top: 12px; }
+.assigneeDialog .dialogBody { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 18px; }
+.assigneeDialog .dialogBody > .weekHint { flex-shrink: 0; }
+.assigneeDialog .assigneeOptions { max-height: min(45dvh, 380px); border: 1px solid var(--line); border-radius: 10px; min-height: 0; }
 .weekOptions { display: grid; gap: 5px; }
 .weekOption { display: flex; align-items: center; justify-content: space-between; min-height: 59px; padding: 14px 10px; border-radius: 10px; text-align: left; font-size: 13px; }
 .weekOption[aria-current='date'] { color: var(--accent); font-weight: 650; background: var(--accent-soft); }

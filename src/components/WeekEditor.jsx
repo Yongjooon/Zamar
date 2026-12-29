@@ -155,7 +155,7 @@ export default function WeekEditor({ sunday, kind, onClose, onSaved, embedded = 
         </section>}
         {error && <p className="formError" role="alert">{error}</p>}
         {source && (
-          <div className="actionRow">
+          <div className={'actionRow' + (positions ? ' positionEditorFooter' : '')}>
             <button className="ghostBtn" type="button" onClick={add} disabled={busy || rows.length === MAX_ENTRIES}>{positions ? '포지션 추가' : '곡 추가'}</button>
             <button className="primaryBtn" type="submit" disabled={saveDisabled}>{busy ? '저장 중…' : '저장'}</button>
           </div>

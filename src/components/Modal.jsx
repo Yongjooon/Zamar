@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import Icon from './Icon.jsx';
 
-export default function Modal({ title, className = '', dismissible = true, onClose, children }) {
+export default function Modal({ id, title, className = '', dismissible = true, onClose, children }) {
   const dialog = useRef(null);
   const titleId = useId();
 
@@ -12,7 +12,7 @@ export default function Modal({ title, className = '', dismissible = true, onClo
   }, []);
 
   return (
-    <dialog ref={dialog} className={'dialog ' + className} aria-labelledby={titleId}
+    <dialog id={id} ref={dialog} className={'dialog ' + className} aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         if (dismissible) onClose();
