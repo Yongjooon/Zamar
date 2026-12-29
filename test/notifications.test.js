@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { notificationHref, weeklyReminder } from '../shared/notifications.js';
-import { notificationRecord } from '../server/notifications.js';
+import { isOwnNotification, notificationActorKey, notificationRecord } from '../server/notifications.js';
+import { pushMessage, showPushMessage } from '../shared/push-message.js';
 
 test('weekly reminders change once at Monday midnight in Korea, including the year boundary', () => {
   const sunday = weeklyReminder(new Date('2026-12-27T14:59:59Z'));
@@ -30,4 +31,26 @@ test('board alerts contain generic text, while a weekly reminder expires after o
     assert.ok(!JSON.stringify(event).includes('private'));
     assert.equal(event.expiresAt.toMillis() - now, 30 * 86400000);
   }
+});
+
+test('anonymous notification authors are scoped to one event and only exclude that author', () => {
+  const id = 'post-example';
+  const event = { id, ...notificationRecord('post', { actorKey: notificationActorKey(id, 'member') }) };
+  assert.equal(isOwnNotification(event, 'member'), true);
+  assert.equal(isOwnNotification(event, 'another-member'), false);
+  assert.equal(isOwnNotification({ ...event, id: 'another-event' }, 'member'), false);
+  assert.equal(isOwnNotification({ id, ...notificationRecord('songs') }, 'member'), false);
+  assert.ok(!JSON.stringify(event).includes('member'));
+});
+
+test('foreground and data-only background pushes display through the worker with safe click links', async () => {
+  const payload = { data: { title: '새 알림', body: '내용', notificationId: 'post-example', href: '#/board?post=example' } };
+  const shown = [];
+  await showPushMessage({ showNotification: async (...args) => shown.push(args) }, payload);
+  assert.deepEqual(shown, [['새 알림', {
+    body: '내용', icon: '/zamar-192.png', tag: 'post-example', data: { href: '#/board?post=example' },
+  }]]);
+  assert.equal(pushMessage({ data: { href: 'https://other.example' } }).options.data.href, '#/');
+  assert.equal(pushMessage({ notification: { title: '알림' } }).title, '알림');
+  assert.throws(() => showPushMessage(null, payload), /연결/);
 });

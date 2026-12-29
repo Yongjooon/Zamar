@@ -38,7 +38,12 @@ export function useNotifications(uid) {
       const version = ++subscriptionVersion;
       unsubscribe?.();
       subscribeForeground(uid, reload)
-        .then((stop) => { if (controller.signal.aborted || version !== subscriptionVersion) stop(); else unsubscribe = stop; }).catch(() => {});
+        .then((stop) => { if (controller.signal.aborted || version !== subscriptionVersion) stop(); else unsubscribe = stop; })
+        .catch((error) => {
+          if (!controller.signal.aborted && version === subscriptionVersion) {
+            window.dispatchEvent(new CustomEvent('zamar:push-status', { detail: { uid, error: error.message } }));
+          }
+        });
     }
     connectPush();
     window.addEventListener('zamar:push-changed', connectPush);

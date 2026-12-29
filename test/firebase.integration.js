@@ -18,8 +18,8 @@ import retention from '../api/retention.js';
 import weeks from '../api/weeks.js';
 import notifications from '../api/notifications.js';
 import push from '../api/push.js';
-import { notificationRecord, ensureWeeklyReminder } from '../server/notifications.js';
-import { dispatchNotification } from '../server/push.js';
+import { notificationActorKey, notificationRecord, ensureWeeklyReminder } from '../server/notifications.js';
+import { dispatchNotification, sendTestPush } from '../server/push.js';
 import { provisionAccount } from '../server/accounts.js';
 import { getFirebaseAdmin } from '../server/firebase-admin.js';
 import { accountEmail } from '../shared/identity.js';
@@ -285,8 +285,14 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     await Promise.all([ensureWeeklyReminder(models.db), ensureWeeklyReminder(models.db)]);
     const inbox = (await request(notifications, 'GET', null, token)).result;
     assert.equal(inbox.notifications.filter((event) => event.type === 'positions').length, 1);
-    assert.ok(inbox.notifications.some((event) => event.type === 'post'));
+    assert.equal(inbox.notifications.some((event) => event.type === 'post'), false);
     assert.ok(inbox.notifications.some((event) => event.type === 'comment'));
+    const adminInbox = (await request(notifications, 'GET', null, adminToken)).result;
+    assert.ok(adminInbox.notifications.some((event) => event.id === 'post-' + post.id));
+    assert.equal(adminInbox.notifications.some((event) => event.type === 'comment'), false);
+    assert.equal((await request(notifications, 'PATCH', { id: 'post-' + post.id }, token)).status, 404);
+    assert.ok(!JSON.stringify(inbox).includes('actorKey'));
+    assert.ok(!JSON.stringify(adminInbox).includes('actorKey'));
     assert.ok(inbox.notifications.some((event) => event.id === songAlertId));
     assert.deepEqual((await request(notifications, 'GET', null, token, { version: inbox.version })).result, { unchanged: true, version: inbox.version });
     await assert.rejects(getDocFromServer(docFor(member, 'notificationEvents', songAlertId)), { code: 'permission-denied' });
@@ -314,6 +320,31 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     assert.equal((await request(push, 'POST', { token: adminDeviceToken }, adminToken)).status, 200);
     assert.equal((await request(push, 'DELETE', { token: adminDeviceToken }, token)).status, 200);
     assert.equal((await models.db.collection('pushSubscriptions').get()).size, 2);
+    assert.equal((await request(push, 'POST', { action: 'test', token: adminDeviceToken }, token)).status, 409);
+    const testSent = [];
+    await sendTestPush(models.db, user.uid, deviceToken, { origin: 'https://zamar.example', messaging: {
+      send: async (payload) => { testSent.push(payload); return 'demo-message'; },
+    } });
+    assert.equal(testSent.length, 1);
+    assert.equal(testSent[0].token, deviceToken);
+    assert.equal(testSent[0].data.href, '#/account');
+    await assert.rejects(sendTestPush(models.db, user.uid, deviceToken, { origin: 'https://zamar.example', messaging: {
+      send: async () => { throw Object.assign(new Error('provider detail'), { code: 'messaging/insufficient-permission' }); },
+    } }), (error) => error.status === 503 && error.message.includes('서비스 계정 권한') && !error.message.includes('provider detail'));
+    for (const type of ['post', 'comment']) {
+      const ownEventId = type + '-author-exclusion';
+      await models.db.doc('notificationEvents/' + ownEventId).create(notificationRecord(type, {
+        postId: legacyPost.id, actorKey: notificationActorKey(ownEventId, user.uid),
+      }));
+      const sent = [];
+      await dispatchNotification(models.db, ownEventId, { origin: 'https://zamar.example', messaging: {
+        sendEachForMulticast: async (payload) => {
+          sent.push(...payload.tokens);
+          return { responses: payload.tokens.map(() => ({ success: true })) };
+        },
+      } });
+      assert.deepEqual(sent, [adminDeviceToken]);
+    }
     const pushEventId = 'push-integration-check';
     await models.db.doc('notificationEvents/' + pushEventId).create(notificationRecord('post', { postId: legacyPost.id }));
     let calls = 0;

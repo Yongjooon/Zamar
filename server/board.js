@@ -3,7 +3,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { postExpiration } from '../shared/retention.js';
 import { HttpError } from './http.js';
 import { removeExpired } from './retention.js';
-import { bumpNotificationVersion, notificationRecord } from './notifications.js';
+import { bumpNotificationVersion, notificationActorKey, notificationRecord } from './notifications.js';
 import { dispatchNotification } from './push.js';
 
 const PAGE_SIZE = 20;
@@ -84,14 +84,14 @@ export async function createPost(db, uid, value) {
   const event = db.collection('notificationEvents').doc('post-' + ref.id);
   const batch = db.batch();
   batch.create(ref, { text, createdAt, expiresAt, commentCount: 0, ownerKey: ownerKey(ref.id, uid) });
-  batch.create(event, notificationRecord('post', { postId: ref.id, createdAt: now.getTime() }));
+  batch.create(event, notificationRecord('post', { postId: ref.id, createdAt: now.getTime(), actorKey: notificationActorKey(event.id, uid) }));
   bumpNotificationVersion(batch, db);
   await batch.commit();
   await dispatchNotification(db, event.id);
   return { id: ref.id, text, createdAt: createdAt.toMillis(), expiresAt: expiresAt.toMillis(), commentCount: 0, canDelete: true };
 }
 
-export async function createComment(db, id, value) {
+export async function createComment(db, id, value, uid) {
   const ref = postRef(db, id);
   const text = content(value, 500);
   const comment = ref.collection('comments').doc();
@@ -102,7 +102,7 @@ export async function createComment(db, id, value) {
     assertVisible(post, now);
     transaction.create(comment, { text, createdAt: Timestamp.fromDate(now) });
     transaction.update(ref, { commentCount: FieldValue.increment(1) });
-    transaction.create(event, notificationRecord('comment', { postId: ref.id, createdAt: now.getTime() }));
+    transaction.create(event, notificationRecord('comment', { postId: ref.id, createdAt: now.getTime(), actorKey: notificationActorKey(event.id, uid) }));
     bumpNotificationVersion(transaction, db);
     return { id: comment.id, text, createdAt: now.getTime() };
   });

@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getMessaging, onBackgroundMessage } from 'firebase/messaging/sw';
+import { showPushMessage } from '../shared/push-message.js';
 
 self.addEventListener('notificationclick', (event) => {
   event.stopImmediatePropagation();
@@ -24,10 +25,6 @@ const config = {
 if (Object.values(config).every(Boolean)) {
   onBackgroundMessage(getMessaging(initializeApp(config)), (payload) => {
     if (payload.notification) return;
-    const data = payload.data ?? {};
-    return self.registration.showNotification(data.title ?? 'zamar', {
-      body: data.body, icon: '/zamar-192.png', tag: data.notificationId,
-      data: { href: data.href ?? '#/' },
-    });
+    return showPushMessage(self.registration, payload);
   });
 }

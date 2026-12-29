@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { getFirebaseAdmin } from './firebase-admin.js';
 import { HttpError } from './http.js';
 import { notificationHref } from '../shared/notifications.js';
+import { isOwnNotification } from './notifications.js';
 
 function tokenId(token) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_:.-]{20,4096}$/.test(token)) {
@@ -33,6 +34,43 @@ function publicOrigin() {
   } catch { return null; }
 }
 
+export async function sendTestPush(db, uid, token, options = {}) {
+  const ref = db.collection('pushSubscriptions').doc(tokenId(token));
+  if ((await ref.get()).data()?.uid !== uid) {
+    throw new HttpError(409, '이 기기의 푸시 알림을 껐다가 다시 켜 주세요.');
+  }
+  const origin = options.origin ?? publicOrigin();
+  if (!origin) throw new HttpError(503, '운영 주소 설정을 확인해 주세요. 관리자에게 문의해 주세요.');
+  const title = '테스트 알림이에요';
+  const body = '이 알림이 보이면 휴대폰 푸시가 정상적으로 연결된 상태예요.';
+  try {
+    await (options.messaging ?? getFirebaseAdmin().messaging).send({
+      token,
+      data: { title, body, href: '#/account', notificationId: 'test-' + Date.now() },
+      webpush: {
+        headers: { TTL: '300' },
+        notification: { title, body, icon: origin + '/zamar-192.png' },
+        fcmOptions: { link: origin + '/#/account' },
+      },
+    });
+  } catch (error) {
+    const code = error.code ?? 'unknown';
+    console.error('Push test failed', code);
+    if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') {
+      await ref.delete();
+      throw new HttpError(409, '푸시 등록이 만료되었어요. 알림을 껐다가 다시 켜 주세요.');
+    }
+    if (['messaging/mismatched-credential', 'messaging/third-party-auth-error'].includes(code)) {
+      throw new HttpError(503, '푸시 인증 설정을 확인해야 해요. Firebase 프로젝트와 공개 VAPID 키를 관리자에게 확인해 주세요.');
+    }
+    if (['messaging/authentication-error', 'messaging/insufficient-permission', 'app/invalid-credential'].includes(code)) {
+      throw new HttpError(503, '푸시 전송 권한을 확인해야 해요. Firebase Cloud Messaging API와 서버 서비스 계정 권한을 관리자에게 확인해 주세요.');
+    }
+    throw new HttpError(503, '테스트 알림 전송에 실패했어요. 잠시 후 다시 시도해 주세요. (' + code + ')');
+  }
+  return { ok: true };
+}
+
 export async function dispatchNotification(db, id, options = {}) {
   const ref = db.collection('notificationEvents').doc(id);
   let claimed;
@@ -54,7 +92,7 @@ export async function dispatchNotification(db, id, options = {}) {
     const uids = [...new Set(candidates.map((doc) => doc.data().uid))];
     const profiles = uids.length ? await db.getAll(...uids.map((uid) => db.collection('users').doc(uid))) : [];
     const active = new Set(profiles.filter((doc) => doc.data()?.status === 'active').map((doc) => doc.id));
-    const devices = candidates.filter((doc) => active.has(doc.data().uid));
+    const devices = candidates.filter((doc) => active.has(doc.data().uid) && !isOwnNotification({ id, ...claimed }, doc.data().uid));
     const origin = options.origin ?? publicOrigin();
     if (devices.length && !origin) {
       await ref.update({ pushState: 'pending' });

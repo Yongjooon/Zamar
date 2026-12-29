@@ -155,7 +155,7 @@ function TeamApp({ uid, profile, requestedRoute, theme, onToggleTheme }) {
 
       {team && weeks && weeklyPage && !activeEditor && (
         <>
-          <WeekToolbar weeks={weeks} weekIndex={weekIndex} selectedSunday={selectedSunday} onSelectWeek={selectWeek} onToday={() => selectWeek(findCurrentWeekIndex(weeks, team?.timezone, now))} />
+          <WeekToolbar weeks={weeks} weekIndex={weekIndex} selectedSunday={selectedSunday} onSelectWeek={selectWeek} />
           {route === 'positions'
             ? <PositionsPage week={week} result={result} profile={profile} />
             : <SetlistPage key={week?.sunday} week={week} result={result} />}

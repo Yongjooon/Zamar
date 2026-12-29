@@ -1,6 +1,7 @@
 import { deleteToken, getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
 import { firebaseApp } from './firebase.js';
 import { apiRequest } from './session.js';
+import { showPushMessage } from '../../shared/push-message.js';
 
 const storageKey = (uid) => 'zamar.push.' + uid;
 export const pushConfigured = Boolean(import.meta.env.VITE_FIREBASE_VAPID_KEY && import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID);
@@ -59,6 +60,22 @@ export async function disablePush(uid) {
 export async function subscribeForeground(uid, onNotification) {
   if (!pushConfigured || !savedPushToken(uid) || !await isSupported()) return () => {};
   if (Notification.permission !== 'granted') { saveToken(uid, null); return () => {}; }
-  await enablePush(uid);
-  return onMessage(getMessaging(firebaseApp), onNotification);
+  const unsubscribe = onMessage(getMessaging(firebaseApp), async (payload) => {
+    onNotification();
+    try {
+      const registration = await navigator.serviceWorker.getRegistration(import.meta.env.DEV ? '/src/' : '/');
+      await showPushMessage(registration, payload);
+      window.dispatchEvent(new CustomEvent('zamar:push-status', { detail: { uid, message: '이 기기에서 푸시를 수신했어요.' } }));
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent('zamar:push-status', { detail: { uid, error: error.message } }));
+    }
+  });
+  try { await enablePush(uid); }
+  catch (error) { unsubscribe(); throw error; }
+  return unsubscribe;
+}
+
+export async function testPush(uid) {
+  const token = await enablePush(uid);
+  return apiRequest('/api/push', { method: 'POST', authorized: true, data: { action: 'test', token } });
 }

@@ -25,7 +25,7 @@ function WeekPicker({ weeks, weekIndex, onSelect, onClose }) {
   );
 }
 
-export default function WeekToolbar({ weeks, weekIndex, selectedSunday, onSelectWeek, onToday, children }) {
+export default function WeekToolbar({ weeks, weekIndex, selectedSunday, onSelectWeek, children }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const touch = useRef(null);
   const week = weeks[weekIndex];
@@ -64,7 +64,6 @@ export default function WeekToolbar({ weeks, weekIndex, selectedSunday, onSelect
           </div>
         </div>
         <div className="weekNav">
-          {onToday && <button className="todayButton" type="button" onClick={onToday} disabled={!weeks.length}>이번 주</button>}
           <button type="button" className="iconBtn" aria-label="이전 주차"
             disabled={previousIndex < 0} onClick={() => onSelectWeek(previousIndex)}><Icon name="chevLeft" /></button>
           <button type="button" className="iconBtn" aria-label="다음 주차"

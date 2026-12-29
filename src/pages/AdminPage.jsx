@@ -102,6 +102,16 @@ export default function AdminPage({ onToast }) {
 
   return (
     <div className="adminGrid">
+      <section className="card">
+        <div className="cardHead"><h2>계정 추가</h2></div>
+        <form className="formStack padded" onSubmit={create}>
+          <p className="weekHint">새 계정은 팀원으로 생성됩니다.</p>
+          <label>아이디<input name="loginId" className="input" autoCapitalize="none" spellCheck={false} minLength={3} maxLength={40} placeholder="영문·숫자, 점, 밑줄, 하이픈" required /></label>
+          <label>이름<input name="name" className="input" maxLength={60} required /></label>
+          {createError && <p className="formError" role="alert">{createError}</p>}
+          <button className="primaryBtn" type="submit" disabled={busy || loadingMore}>계정 만들기</button>
+        </form>
+      </section>
       <section className="card adminAccounts">
         <div className="cardHead"><h2>계정 목록</h2></div>
         <div className="padded formStack">
@@ -121,16 +131,6 @@ export default function AdminPage({ onToast }) {
           ))}
           {after && <button className="ghostBtn" type="button" disabled={busy || loadingMore} onClick={more}>더 보기</button>}
         </div>
-      </section>
-      <section className="card">
-        <div className="cardHead"><h2>계정 추가</h2></div>
-        <form className="formStack padded" onSubmit={create}>
-          <p className="weekHint">새 계정은 팀원으로 생성됩니다.</p>
-          <label>아이디<input name="loginId" className="input" autoCapitalize="none" spellCheck={false} minLength={3} maxLength={40} placeholder="영문·숫자, 점, 밑줄, 하이픈" required /></label>
-          <label>이름<input name="name" className="input" maxLength={60} required /></label>
-          {createError && <p className="formError" role="alert">{createError}</p>}
-          <button className="primaryBtn" type="submit" disabled={busy || loadingMore}>계정 만들기</button>
-        </form>
       </section>
       {pendingAction && (
         <Modal title={action.title} dismissible={!busy} onClose={() => setPendingAction(null)}>

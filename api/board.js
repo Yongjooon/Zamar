@@ -12,6 +12,6 @@ export default route(['GET', 'POST', 'DELETE'], async (firebase, request) => {
   const { type, postId, text } = request.body ?? {};
   if (request.method === 'DELETE') return deletePost(db, uid, postId);
   if (type === 'post') return { post: await createPost(db, uid, text) };
-  if (type === 'comment') return { comment: await createComment(db, postId, text) };
+  if (type === 'comment') return { comment: await createComment(db, postId, text, uid) };
   throw new HttpError(400, '글 또는 댓글을 선택해 주세요.');
 });

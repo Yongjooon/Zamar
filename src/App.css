@@ -44,7 +44,6 @@
 .weekLabelBtn svg { width: 14px; height: 14px; color: var(--muted); }
 .weekNav { display: flex; align-items: center; gap: 0; }
 .weekNav .iconBtn { width: 32px; height: 42px; }
-.todayButton { font-size: 10px; color: var(--accent); padding: 8px 6px; min-height: 42px; }
 .weekActions { justify-content: flex-end; }
 .myPositionCard { position: relative; min-height: 98px; overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
 .myPositionContent { padding: 17px; padding-right: 34%; position: relative; z-index: 1; }
@@ -76,7 +75,7 @@
 .empty > svg, .emptyIcon svg { width: 28px; height: 28px; color: var(--muted); }
 .formStack { display: grid; gap: 16px; min-width: 0; }
 .formStack label { display: grid; gap: 7px; font-size: 12px; font-weight: 550; }
-.input { display: block; width: 100%; max-width: 100%; min-height: 44px; padding: 12px; border: 1px solid var(--field-border); border-radius: 10px; background: var(--surface); font-size: 14px; font-weight: 400; line-height: 1.8; }
+.input { display: block; width: 100%; max-width: 100%; min-height: 44px; padding: 12px; border: 1px solid var(--field-border); border-radius: 10px; background: var(--surface); font-size: 16px; font-weight: 400; line-height: 1.8; }
 .input::placeholder { color: var(--muted); opacity: .8; }
 .input:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
 .input[type='date'] { appearance: none; }

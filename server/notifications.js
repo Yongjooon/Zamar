@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { DAY_MS, NOTIFICATION_ID, NOTIFICATION_LIMIT, notificationHref, weeklyReminder } from '../shared/notifications.js';
 import { HttpError } from './http.js';
@@ -6,7 +7,16 @@ export function bumpNotificationVersion(writer, db) {
   writer.set(db.collection('notificationMeta').doc('feed'), { revision: FieldValue.increment(1) }, { merge: true });
 }
 
-export function notificationRecord(type, { sunday = '', postId = '', createdAt = Date.now() } = {}) {
+// Scope the anonymous author marker to a single event; never return it to clients.
+export function notificationActorKey(id, uid) {
+  return createHash('sha256').update(id + ':' + uid).digest('hex');
+}
+
+export function isOwnNotification(event, uid) {
+  return Boolean(event.actorKey && event.actorKey === notificationActorKey(event.id, uid));
+}
+
+export function notificationRecord(type, { sunday = '', postId = '', createdAt = Date.now(), actorKey = '' } = {}) {
   const date = sunday ? `${Number(sunday.slice(5, 7))}월 ${Number(sunday.slice(8))}일` : '';
   const copy = {
     positions: [`${date} 포지션을 확인해 주세요`, '이번 주 섬기는 자리와 함께하는 팀원을 확인하세요.'],
@@ -17,6 +27,7 @@ export function notificationRecord(type, { sunday = '', postId = '', createdAt =
   if (!copy) throw new Error('Unknown notification type');
   return {
     type, title: copy[0], body: copy[1], sunday, postId,
+    ...(actorKey ? { actorKey } : {}),
     createdAt: Timestamp.fromMillis(createdAt),
     expiresAt: Timestamp.fromMillis(createdAt + (type === 'positions' ? 7 : 30) * DAY_MS),
     pushState: 'pending',
@@ -51,7 +62,7 @@ export async function listNotifications(db, uid, now = new Date(), previousVersi
   if (previousVersion === version) return { unchanged: true, version };
   const events = await recentEvents(db, now);
   const states = receipt.data()?.states ?? {};
-  const notifications = events.filter((event) => !states[event.id]?.deleted).map((event) => ({
+  const notifications = events.filter((event) => !isOwnNotification(event, uid) && !states[event.id]?.deleted).map((event) => ({
     id: event.id, type: event.type, title: event.title, body: event.body,
     sunday: event.sunday, postId: event.postId,
     href: notificationHref(event), createdAt: event.createdAt.toMillis(), expiresAt: event.expiresAt.toMillis(),
@@ -67,7 +78,7 @@ export async function updateNotifications(db, uid, { action, id } = {}, now = ne
   }
   const events = action.endsWith('All') ? await recentEvents(db, now) : await (async () => {
     const event = await db.collection('notificationEvents').doc(id).get();
-    if (!event.exists || event.data().expiresAt.toMillis() <= now.getTime()) {
+    if (!event.exists || event.data().expiresAt.toMillis() <= now.getTime() || isOwnNotification({ id, ...event.data() }, uid)) {
       throw new HttpError(404, '삭제되었거나 보관 기간이 지난 알림입니다.');
     }
     return [{ id, ...event.data() }];
@@ -76,7 +87,7 @@ export async function updateNotifications(db, uid, { action, id } = {}, now = ne
   await db.runTransaction(async (transaction) => {
     const receipt = (await transaction.get(ref)).data();
     const states = { ...(receipt?.states ?? {}) };
-    for (const event of events) {
+    for (const event of events.filter((event) => !isOwnNotification(event, uid))) {
       states[event.id] = {
         ...states[event.id], createdAt: event.createdAt.toMillis(),
         ...(action.startsWith('delete') ? { deleted: true } : { read: true }),
