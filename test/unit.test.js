@@ -5,6 +5,25 @@ import { isSunday } from '../shared/team.js';
 import { findCurrentWeekIndex, upcomingSunday } from '../src/lib/date.js';
 import { postExpiration, weekRetentionCutoff } from '../shared/retention.js';
 import { getVideoId } from '../src/lib/youtube.js';
+import { swipeDirection, weekNeighbors } from '../src/lib/weekNavigation.js';
+
+test('week swipes move left to the next week and right to the previous week, ignoring taps and vertical gestures', () => {
+  const origin = { clientX: 150, clientY: 200 };
+  assert.equal(swipeDirection(origin, { clientX: 60, clientY: 210 }), 1);
+  assert.equal(swipeDirection(origin, { clientX: 240, clientY: 190 }), -1);
+  assert.equal(swipeDirection(origin, { clientX: 175, clientY: 205 }), 0);
+  assert.equal(swipeDirection(origin, { clientX: 160, clientY: 310 }), 0);
+  assert.equal(swipeDirection(origin, { clientX: 230, clientY: 290 }), 0);
+});
+
+test('week navigation shares arrow boundaries and handles a requested date that is not registered', () => {
+  const weeks = [{ sunday: '2026-12-27' }, { sunday: '2027-01-03' }, { sunday: '2027-01-17' }];
+  assert.deepEqual(weekNeighbors(weeks, 1), { previousIndex: 0, nextIndex: 2 });
+  assert.equal(weekNeighbors(weeks, 0).previousIndex, -1);
+  assert.equal(weeks[weekNeighbors(weeks, 2).nextIndex], undefined);
+  assert.deepEqual(weekNeighbors(weeks, -1, '2027-01-10'), { previousIndex: 1, nextIndex: 2 });
+  assert.deepEqual(weekNeighbors([], -1, '2027-01-10'), { previousIndex: -1, nextIndex: -1 });
+});
 
 test('selects the upcoming Sunday using the team timezone', () => {
   assert.equal(upcomingSunday(new Date('2026-11-28T15:00:00Z')), '2026-11-29');
@@ -105,6 +124,7 @@ test('renders before the selected week or its entries have loaded', async () => 
       weeks: [{ sunday: '2026-12-27' }], weekIndex: -1, selectedSunday: '2027-01-03', onSelectWeek() {},
     }));
     assert.match(missingWeek, /2027년/);
+    assert.doesNotMatch(missingWeek, /예배 주차|년 ·/);
     assert.match(missingWeek, /1월 3일/);
     assert.doesNotMatch(missingWeek, /12월 27일/);
   } finally {

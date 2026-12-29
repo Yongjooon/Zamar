@@ -6,7 +6,7 @@ const links = [
   { route: 'board', href: '#/board', title: '익명 게시판', icon: 'chat' },
 ];
 
-export default function AppShell({ teamName, profile, route, onNavigate, onOpenNotifications, unreadCount = 0, children }) {
+export default function AppShell({ teamName, profile, route, onNavigate, onOpenNotifications, unreadCount = 0, contentHandlers, children }) {
   return <div className="app">
     <a className="skipLink" href="#main-content" onClick={(event) => {
       event.preventDefault(); document.getElementById('main-content')?.focus();
@@ -22,7 +22,7 @@ export default function AppShell({ teamName, profile, route, onNavigate, onOpenN
         <a className="profileButton" href="#/account" aria-label="내 계정" onClick={onNavigate}>{profile.name.slice(-2)}</a>
       </div>
     </header>
-    <main id="main-content" className={'content content--' + route} tabIndex={-1}>{children}</main>
+    <main id="main-content" className={'content content--' + route + (contentHandlers ? ' weekSwipeArea' : '')} tabIndex={-1} {...contentHandlers}>{children}</main>
     <nav className="mobileNav" aria-label="주 메뉴">
       {links.map((item) => <a key={item.route} className="navLink" href={item.href} aria-current={route === item.route ? 'page' : undefined} onClick={onNavigate}>
         <Icon name={item.icon} /><span>{item.title}</span>

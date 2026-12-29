@@ -28,6 +28,8 @@ import { useNotifications } from './lib/useNotifications.js';
 import { isSunday } from '../shared/team.js';
 import { disablePush } from './lib/push.js';
 import { NOTIFICATION_ID } from '../shared/notifications.js';
+import { weekNeighbors } from './lib/weekNavigation.js';
+import { useWeekSwipe } from './lib/useWeekSwipe.js';
 
 const pages = {
   positions: { title: '포지션', description: '이번 주 예배 담당자를 확인하세요.' },
@@ -114,6 +116,11 @@ function TeamApp({ uid, profile, requestedRoute, theme, onToggleTheme }) {
     setEditor(null);
   }
 
+  const swipeHandlers = useWeekSwipe((direction) => {
+    const { previousIndex, nextIndex } = weekNeighbors(weeks ?? [], weekIndex, selectedSunday);
+    selectWeek(direction < 0 ? previousIndex : nextIndex);
+  });
+
   function openEditor() {
     setEditor({ route, sunday: week?.sunday });
     window.scrollTo({ top: 0 });
@@ -137,6 +144,7 @@ function TeamApp({ uid, profile, requestedRoute, theme, onToggleTheme }) {
 
   return (
     <AppShell teamName={team?.teamName ?? 'Zamar'} profile={profile} route={route === 'boardWrite' ? 'board' : route}
+      contentHandlers={weeklyPage && !activeEditor ? swipeHandlers : undefined}
       unreadCount={feed.unreadCount} onOpenNotifications={() => setNotificationsOpen(true)} onNavigate={() => setEditor(null)}>
       <header className="pageHeader">
         <div>

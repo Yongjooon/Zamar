@@ -11,6 +11,7 @@
 .noticeDot, .unreadDot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); flex: none; }
 .noticeDot { position: absolute; top: 9px; right: 9px; }
 .content { display: grid; align-content: start; gap: 20px; padding: 15px 22px calc(110px + env(safe-area-inset-bottom)); min-height: calc(100dvh - 64px); }
+.weekSwipeArea { touch-action: pan-y pinch-zoom; }
 .pageHeader { display: flex; justify-content: space-between; align-items: start; gap: 10px; margin-bottom: 2px; }
 .pageHeader h1 { font-size: 25px; line-height: 1.35; letter-spacing: -.9px; font-weight: 750; }
 .pageHeader p { color: var(--muted); font-size: 12px; margin-top: 7px; }

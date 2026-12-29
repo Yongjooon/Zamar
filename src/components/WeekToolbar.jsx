@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { formatSundayLabel } from '../lib/date.js';
+import { weekNeighbors } from '../lib/weekNavigation.js';
 import Icon from './Icon.jsx';
 import Modal from './Modal.jsx';
 
@@ -27,35 +28,16 @@ function WeekPicker({ weeks, weekIndex, onSelect, onClose }) {
 
 export default function WeekToolbar({ weeks, weekIndex, selectedSunday, onSelectWeek, children }) {
   const [pickerOpen, setPickerOpen] = useState(false);
-  const touch = useRef(null);
   const week = weeks[weekIndex];
   const date = week?.sunday ?? selectedSunday;
-  const previousIndex = week ? weekIndex - 1 : weeks.findLastIndex((entry) => entry.sunday < date);
-  const nextIndex = week ? weekIndex + 1 : weeks.findIndex((entry) => entry.sunday > date);
-
-  function start(event) {
-    touch.current = event.touches.length === 1 && !event.target.closest('button')
-      ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
-  }
-
-  function finish(event) {
-    const origin = touch.current;
-    touch.current = null;
-    if (!origin) return;
-    const target = event.changedTouches[0];
-    const dx = target.clientX - origin.x;
-    const dy = target.clientY - origin.y;
-    if (Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      onSelectWeek(weekIndex + (dx > 0 ? -1 : 1));
-    }
-  }
+  const { previousIndex, nextIndex } = weekNeighbors(weeks, weekIndex, date);
 
   return (
     <div className="weekControls">
-      <div className="weekToolbar" onTouchStart={start} onTouchEnd={finish} onTouchCancel={() => { touch.current = null; }}>
+      <div className="weekToolbar">
         <div className="dateBlock">
           <div>
-            <div className="dateCaption">{date ? date.slice(0, 4) + '년 · ' : ''}예배 주차</div>
+            {date && <div className="dateCaption">{date.slice(0, 4)}년</div>}
             <button type="button" className="weekLabelBtn" disabled={!weeks.length}
               aria-haspopup="dialog" onClick={() => setPickerOpen(true)}>
               {date ? `${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일 (일)` : '등록된 주차 없음'}
