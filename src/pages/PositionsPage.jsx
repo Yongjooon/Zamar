@@ -1,4 +1,5 @@
 import Icon from '../components/Icon.jsx';
+import { positionRoster } from '../../shared/positions.js';
 
 const patterns = [
   [/인도자|예배 인도|worship leader|conductor/i, 'conductor', 'lead'],
@@ -17,14 +18,18 @@ const groups = [['lead', '인도자', 'conductor'], ['vocal', '싱어', 'mic'], 
 
 function EmptyRole() { return <span className="emptyRole"><Icon name="user" />미배정</span>; }
 
-export default function PositionsPage({ week, result, profile }) {
-  const positions = (result?.entries ?? []).map((position) => {
+export default function PositionsPage({ week, result, profile, uid, members = null, membersError = '' }) {
+  const positions = (result ? positionRoster(result.entries, members) : []).map((position) => {
     const match = patterns.find(([pattern]) => pattern.test(position.role));
-    return { ...position, icon: match?.[1] ?? 'music', group: match?.[2] ?? 'band' };
+    return { ...position, icon: match?.[1] ?? 'music', group: match?.[2] ?? 'band',
+      people: position.assignees.map((name, index) => ({ name, uid: position.memberIds[index] })) };
   });
-  const myPositions = profile ? positions.filter((position) => position.assignees.some((name) => name.trim() === profile.name.trim())) : [];
-  const people = new Set(positions.flatMap((position) => position.assignees));
+  const myPositions = profile ? positions.filter((position) => uid && members ? position.memberIds.includes(uid)
+    : position.assignees.some((name) => name.trim() === profile.name.trim())) : [];
+  const people = new Set(positions.flatMap((position) => position.people.map((person) => person.uid || 'legacy:' + person.name)));
+  const isMe = (person) => uid && members ? person.uid === uid : person.name === profile?.name;
   return <>
+    {membersError && <p className="statusBanner formError" role="alert">회중 목록을 갱신하지 못했습니다. {membersError}</p>}
     {profile && <section className="myPositionCard" aria-label="나의 포지션">
       <div className="myPositionContent"><p>{profile.name} 님의 포지션</p>
         <div className="myPositionValue">{myPositions.length ? myPositions.map((position) => <span key={position.id}><Icon name={position.icon} />{position.role}</span>)
@@ -41,12 +46,12 @@ export default function PositionsPage({ week, result, profile }) {
           return <section className="rosterGroup" key={id} aria-label={label}>
             <h3 className="groupTitle">{icon && <Icon name={icon} />}{label}</h3>
             {['lead', 'vocal', 'congregation'].includes(id) ? <div className="namesOnly">
-              {roles.flatMap((role) => role.assignees).length ? roles.flatMap((role) => role.assignees).map((name, index) => <span key={name + index} className={name === profile?.name ? 'myName' : undefined}>
-                {name}{name === profile?.name && <small className="myMark">나</small>}</span>) : <EmptyRole />}
+              {roles.flatMap((role) => role.people).length ? roles.flatMap((role) => role.people).map((person, index) => <span key={(person.uid || person.name) + index}>
+                {person.name}{isMe(person) && <small className="myMark">나</small>}</span>) : id === 'congregation' ? <span className="weekHint">회중 없음</span> : <EmptyRole />}
             </div> : roles.map((position) => <div className="rosterRole" key={position.id}>
               <span className="roleLabel"><Icon name={position.icon} />{position.role}</span>
-              <span className="rolePeople">{position.assignees.length ? position.assignees.map((name, index) => <span key={name + index}>
-                {name}{name === profile?.name && <small className="myMark">나</small>}</span>) : <EmptyRole />}</span>
+              <span className="rolePeople">{position.people.length ? position.people.map((person, index) => <span key={(person.uid || person.name) + index}>
+                {person.name}{isMe(person) && <small className="myMark">나</small>}</span>) : <EmptyRole />}</span>
             </div>)}
           </section>;
         })}

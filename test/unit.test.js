@@ -86,6 +86,7 @@ test('renders before the selected week or its entries have loaded', async () => 
     }));
     assert.match(manager, /일자별 배정 관리/);
     assert.match(manager, /일자 추가/);
+    assert.match(manager, /aria-label="일자 삭제"/);
     assert.match(manager, /등록된 일자가 없습니다/);
 
     // Feed and composition use separate views; the feed always offers a route to writing.
@@ -111,6 +112,22 @@ test('renders before the selected week or its entries have loaded', async () => 
     assert.match(roster, /함께 섬기는 사람들/);
     assert.match(roster, /미배정/);
     assert.match(roster, /\/church.png/);
+    const automaticRoster = renderToStaticMarkup(createElement(PositionsPage, {
+      week: { sunday: '2027-01-03' }, uid: 'one', profile: { name: '동명이인' },
+      members: [{ uid: 'one', name: '동명이인' }, { uid: 'two', name: '동명이인' }],
+      result: { entries: [{ id: 'piano', role: '피아노', assigneeIds: ['two'], assignees: ['동명이인'] }] },
+    }));
+    assert.match(automaticRoster, /aria-label="회중"/);
+    assert.equal((automaticRoster.match(/class="myMark"/g) ?? []).length, 1);
+    assert.match(automaticRoster, /2명/);
+    const { default: WeekEditor } = await server.ssrLoadModule('/src/components/WeekEditor.jsx');
+    const assignmentEditor = renderToStaticMarkup(createElement(WeekEditor, {
+      sunday: '2027-01-03', kind: 'positions', embedded: true, members: [{ uid: 'one', name: '아직 배정 확인 전' }], onSaved() {},
+    }));
+    assert.equal((assignmentEditor.match(/포지션 초기화/g) ?? []).length, 1);
+    assert.match(assignmentEditor, /포지션 추가/);
+    assert.match(assignmentEditor, /자동 배정 회중/);
+    assert.doesNotMatch(assignmentEditor, /아직 배정 확인 전/);
     const { default: NotificationsPanel } = await server.ssrLoadModule('/src/components/NotificationsPanel.jsx');
     const inbox = renderToStaticMarkup(createElement(NotificationsPanel, {
       feed: { notifications: [{ id: 'one', type: 'songs', title: '찬양 알림', body: '곡 확인', read: true, createdAt: Date.now() }], unreadCount: 0 },

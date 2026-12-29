@@ -7,7 +7,7 @@ import Modal from './Modal.jsx';
 import WeekEditor from './WeekEditor.jsx';
 import { isSunday } from '../../shared/team.js';
 
-export default function PositionsEditor({ weeks, initialSunday, timezone, onSelectSunday, onClose, onSaved }) {
+export default function PositionsEditor({ weeks, initialSunday, timezone, onSelectSunday, onClose, onSaved, members = null, membersError = '' }) {
   const [sunday, setSunday] = useState(initialSunday ?? '');
   const [adding, setAdding] = useState(false);
   const [savingDate, setSavingDate] = useState(false);
@@ -103,13 +103,13 @@ export default function PositionsEditor({ weeks, initialSunday, timezone, onSele
             </select>
           </label>
           <div className="actionRow">
-            <button className="ghostBtn" type="button" disabled={busy || adding} onClick={() => requestAction({ type: 'add' })}>
-              <Icon name="plus" />일자 추가
+            <button className="ghostBtn dateIconButton" type="button" aria-label="일자 추가" title="일자 추가" disabled={busy || adding} onClick={() => requestAction({ type: 'add' })}>
+              <Icon name="plus" />
             </button>
-            <button className="ghostBtn dangerText" type="button" disabled={busy || !week || adding} onClick={() => {
+            <button className="ghostBtn dangerText dateIconButton" type="button" aria-label="일자 삭제" title="일자 삭제" disabled={busy || !week || adding} onClick={() => {
               setDeleteError('');
               setPendingDelete(week);
-            }}><Icon name="trash" />일자 삭제</button>
+            }}><Icon name="trash" /></button>
           </div>
         </div>
         {adding && (
@@ -123,7 +123,7 @@ export default function PositionsEditor({ weeks, initialSunday, timezone, onSele
         )}
         {error && <p className="formError" role="alert">{error}</p>}
         {week && !adding && <WeekEditor key={sunday + ':' + editorVersion} sunday={sunday} kind="positions" embedded
-          onSaved={onSaved} onBusyChange={setSavingEntries} onDirtyChange={setDirty} />}
+          members={members} membersError={membersError} onSaved={onSaved} onBusyChange={setSavingEntries} onDirtyChange={setDirty} />}
         {!week && !adding && <p className="weekHint" role="status">
           {weeks.length === 0 ? '등록된 일자가 없습니다. 일자를 추가해 배정을 시작하세요.' : '편집할 일자를 선택해 주세요.'}
         </p>}

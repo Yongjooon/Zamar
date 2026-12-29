@@ -1,6 +1,15 @@
 import { accountEmail, LOGIN_ID_PATTERN, normalizeLoginId } from '../shared/identity.js';
 import { HttpError } from './http.js';
 
+export async function listMembers(db, includeLoginId = false) {
+  const snapshot = await db.collection('users').where('status', '==', 'active').get();
+  const members = snapshot.docs.filter((doc) => typeof doc.data().name === 'string').map((doc) => ({
+    uid: doc.id, name: doc.data().name,
+    ...(includeLoginId ? { loginId: doc.data().loginId } : {}),
+  })).sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.uid.localeCompare(b.uid));
+  return { members };
+}
+
 export async function listAccounts(db, after) {
   let query = db.collection('users').orderBy('loginId').limit(51);
   if (typeof after === 'string' && LOGIN_ID_PATTERN.test(after)) query = query.startAfter(after);

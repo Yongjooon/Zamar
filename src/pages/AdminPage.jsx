@@ -47,6 +47,7 @@ export default function AdminPage({ onToast }) {
         method: 'POST', data: Object.fromEntries(new FormData(form)), authorized: true,
       });
       form.reset();
+      window.dispatchEvent(new Event('zamar:members-changed'));
       onToast('계정을 만들었습니다.');
       const fresh = await getAccounts('');
       setResult(fresh.accounts);
@@ -78,6 +79,7 @@ export default function AdminPage({ onToast }) {
         ? accounts.filter(({ uid }) => uid !== account.uid)
         : accounts.map((entry) => entry.uid === account.uid ? response.account : entry));
       setPendingAction(null);
+      window.dispatchEvent(new Event('zamar:members-changed'));
       onToast(action.success);
     } catch (error) {
       setActionError(error.message);

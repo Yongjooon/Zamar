@@ -1,8 +1,54 @@
-import { isSunday, MAX_ENTRIES } from '../shared/team.js';
+import { isSunday, MAX_ASSIGNEES, MAX_ENTRIES } from '../shared/team.js';
+import { isCongregation, isSinger } from '../shared/positions.js';
 import { weekRetentionCutoff } from '../shared/retention.js';
 import { HttpError } from './http.js';
 import { bumpNotificationVersion, notificationRecord } from './notifications.js';
 import { dispatchNotification } from './push.js';
+
+export async function savePositions(db, adminUid, { sunday, revision, entries } = {}) {
+  if (!isSunday(sunday) || sunday < weekRetentionCutoff() || !Number.isSafeInteger(revision) || revision < 0
+    || !Array.isArray(entries) || entries.length > MAX_ENTRIES) {
+    throw new HttpError(400, '일자와 포지션을 올바르게 입력해 주세요.');
+  }
+  const ids = new Set();
+  const roles = new Set();
+  const assigned = new Set();
+  const positions = entries.map((entry, order) => {
+    if (!entry || typeof entry.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(entry.id) || ids.has(entry.id)
+      || typeof entry.role !== 'string' || !entry.role.trim() || entry.role.trim().length > 60 || roles.has(entry.role.trim())
+      || isCongregation(entry.role) || !Array.isArray(entry.assigneeIds) || entry.assigneeIds.length > MAX_ASSIGNEES
+      || (!isSinger(entry.role) && entry.assigneeIds.length > 1)) {
+      throw new HttpError(400, '포지션 이름을 확인해 주세요. 싱어 외 포지션은 한 명만 선택할 수 있습니다.');
+    }
+    for (const uid of entry.assigneeIds) {
+      if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid) || assigned.has(uid)) {
+        throw new HttpError(400, '한 회원은 한 포지션에만 배정할 수 있습니다.');
+      }
+      assigned.add(uid);
+    }
+    ids.add(entry.id); roles.add(entry.role.trim());
+    return { id: entry.id, role: entry.role.trim(), assigneeIds: entry.assigneeIds, order };
+  });
+  const ref = db.collection('weeks').doc(sunday);
+  return db.runTransaction(async (transaction) => {
+    const admin = (await transaction.get(db.collection('users').doc(adminUid))).data();
+    if (admin?.role !== 'admin' || admin.status !== 'active') throw new HttpError(403, '관리자 권한이 필요합니다.');
+    const week = (await transaction.get(ref)).data();
+    if (!week || week.positionsRevision !== revision) throw new HttpError(409, '배정이 변경되었습니다. 편집을 닫고 다시 열어 주세요.');
+    const previous = await transaction.get(ref.collection('positions'));
+    const profiles = await Promise.all([...assigned].map(async (uid) => [uid, (await transaction.get(db.collection('users').doc(uid))).data()]));
+    if (profiles.some(([, profile]) => profile?.status !== 'active' || typeof profile.name !== 'string')) {
+      throw new HttpError(409, '선택한 회원이 탈퇴했거나 사용할 수 없는 계정입니다. 회원 목록을 다시 확인해 주세요.');
+    }
+    const names = new Map(profiles.map(([uid, profile]) => [uid, profile.name]));
+    previous.docs.filter((doc) => !ids.has(doc.id)).forEach((doc) => transaction.delete(doc.ref));
+    positions.forEach(({ id, ...position }) => transaction.set(ref.collection('positions').doc(id), {
+      ...position, assignees: position.assigneeIds.map((uid) => names.get(uid)),
+    }));
+    transaction.update(ref, { positionsRevision: revision + 1, positionCount: positions.length });
+    return { ok: true };
+  });
+}
 
 export async function saveSongs(db, adminUid, { sunday, revision, entries } = {}) {
   if (!isSunday(sunday) || sunday < weekRetentionCutoff() || !Number.isSafeInteger(revision) || revision < 0

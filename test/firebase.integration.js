@@ -13,6 +13,7 @@ import {
   getFirestore, setDoc, terminate, updateDoc, writeBatch,
 } from 'firebase/firestore';
 import accounts from '../api/accounts.js';
+import members from '../api/members.js';
 import board from '../api/board.js';
 import retention from '../api/retention.js';
 import weeks from '../api/weeks.js';
@@ -112,6 +113,12 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     const user = (await signInWithEmailAndPassword(member.auth, accountEmail(loginId), initialPassword)).user;
     const token = await user.getIdToken();
     assert.equal((await request(accounts, 'GET', null, token)).status, 403);
+    assert.equal((await request(members, 'GET')).status, 401);
+    const publicMembers = (await request(members, 'GET', null, token)).result.members;
+    assert.equal(publicMembers.length, 2);
+    assert.ok(publicMembers.some((entry) => entry.uid === user.uid));
+    assert.deepEqual(Object.keys(publicMembers[0]).sort(), ['name', 'uid']);
+    assert.ok((await request(members, 'GET', null, adminToken)).result.members.every((entry) => entry.loginId));
     assert.equal((await request(accounts, 'DELETE', { uid: account.uid }, token)).status, 403);
     assert.equal((await getDocFromServer(docFor(member, 'users', account.uid))).data().role, 'user');
     await assert.rejects(updateDoc(docFor(member, 'users', account.uid), { role: 'admin' }), { code: 'permission-denied' });
@@ -204,6 +211,35 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     assert.equal((await deletedWeek.collection('songs').get()).size, 0);
     assert.equal((await request(weeks, 'DELETE', deletion, adminToken)).status, 404);
     assert.equal((await getDocFromServer(docFor(member, 'weeks', weekDate, 'songs', 'first'))).exists(), true);
+
+    // Position saves use account identities and validate capacity, membership and concurrency on the server.
+    const assignmentDate = upcomingSunday(new Date(future + 21 * 86400000));
+    const assignmentWeek = models.db.doc('weeks/' + assignmentDate);
+    await assignmentWeek.set({ sunday: assignmentDate, positionCount: 1, positionsRevision: 0, songsRevision: 0 });
+    await assignmentWeek.collection('positions').doc('old-congregation').set({ role: '회중', assignees: ['이전 회중'], order: 0 });
+    await assignmentWeek.collection('songs').doc('kept').set(song);
+    const assignments = { kind: 'positions', sunday: assignmentDate, revision: 0, entries: [
+      { id: 'piano', role: '피아노', assigneeIds: [user.uid], assignees: ['조작된 이름'] },
+      { id: 'singers', role: '싱어', assigneeIds: [adminUser.uid] },
+    ] };
+    assert.equal((await request(weeks, 'POST', assignments)).status, 401);
+    assert.equal((await request(weeks, 'POST', assignments, token)).status, 403);
+    assert.equal((await request(weeks, 'POST', { ...assignments, entries: [{ id: 'piano', role: '피아노', assigneeIds: [user.uid, adminUser.uid] }] }, adminToken)).status, 400);
+    assert.equal((await request(weeks, 'POST', { ...assignments, entries: assignments.entries.map((entry) => ({ ...entry, assigneeIds: [user.uid] })) }, adminToken)).status, 400);
+    assert.equal((await request(weeks, 'POST', { ...assignments, entries: [{ id: 'piano', role: '피아노', assigneeIds: ['unknown-member'] }] }, adminToken)).status, 409);
+    assert.equal((await request(weeks, 'POST', assignments, adminToken)).status, 200);
+    const savedPiano = await getDocFromServer(docFor(member, 'weeks', assignmentDate, 'positions', 'piano'));
+    assert.deepEqual(savedPiano.data().assignees, ['팀원']);
+    assert.deepEqual(savedPiano.data().assigneeIds, [user.uid]);
+    assert.equal((await assignmentWeek.collection('positions').doc('old-congregation').get()).exists, false);
+    assert.equal((await request(weeks, 'POST', assignments, adminToken)).status, 409);
+    const singersOnly = [{ id: 'singers', role: '싱어', assigneeIds: [user.uid, adminUser.uid] }];
+    assert.equal((await request(weeks, 'POST', { ...assignments, revision: 1, entries: singersOnly }, adminToken)).status, 200);
+    assert.equal((await assignmentWeek.collection('positions').get()).size, 1);
+    assert.equal((await request(weeks, 'POST', { ...assignments, revision: 2, entries: singersOnly.map((entry) => ({ ...entry, assigneeIds: [] })) }, adminToken)).status, 200);
+    assert.deepEqual((await assignmentWeek.collection('positions').doc('singers').get()).data().assigneeIds, []);
+    assert.equal((await assignmentWeek.collection('songs').doc('kept').get()).exists, true);
+    assert.equal((await assignmentWeek.get()).data().songsRevision, 0);
 
     assert.equal((await request(board, 'GET')).status, 401);
     assert.equal((await request(board, 'POST', { type: 'post', text: '  ' }, token)).status, 400);

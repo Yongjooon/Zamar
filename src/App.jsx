@@ -31,6 +31,7 @@ import { NOTIFICATION_ID } from '../shared/notifications.js';
 import { weekNeighbors } from './lib/weekNavigation.js';
 import { useWeekSwipe } from './lib/useWeekSwipe.js';
 import { useWeekSlide } from './lib/useWeekSlide.js';
+import { useMembers } from './lib/useMembers.js';
 
 const pages = {
   positions: { title: '포지션', description: '이번 주 예배 담당자를 확인하세요.' },
@@ -70,6 +71,7 @@ function TeamApp({ uid, profile, requestedRoute, theme, onToggleTheme }) {
   const route = requestedRoute === 'admin' && !admin ? 'positions' : requestedRoute;
   const [now, setNow] = useState(() => new Date());
   const { team, weeks, error } = useTeam(now);
+  const memberResult = useMembers();
   const [toast, setToast] = useState('');
   const [selectedSunday, setSelectedSunday] = useState(() => {
     const date = new URLSearchParams(window.location.hash.split('?')[1]).get('week');
@@ -171,12 +173,13 @@ function TeamApp({ uid, profile, requestedRoute, theme, onToggleTheme }) {
           <div className="weekSlide" ref={weekSlideRef}>
             <WeekToolbar weeks={weeks} weekIndex={weekIndex} selectedSunday={selectedSunday} onSelectWeek={selectWeek} />
             {route === 'positions'
-              ? <PositionsPage week={week} result={result} profile={profile} />
+              ? <PositionsPage week={week} result={result} profile={profile} uid={uid} members={memberResult.members} membersError={memberResult.error} />
               : <SetlistPage key={week?.sunday} week={week} result={result} />}
           </div>
         </div>
       )}
       {activeEditor && route === 'positions' && <PositionsEditor weeks={weeks ?? []} initialSunday={isSunday(selectedSunday) ? selectedSunday : week?.sunday} timezone={team?.timezone}
+        members={memberResult.members} membersError={memberResult.error}
         onSelectSunday={setSelectedSunday} onClose={() => setEditor(null)} onSaved={setToast} />}
       {activeEditor && route === 'setlist' && <WeekEditor key={week.sunday} sunday={week.sunday} kind="songs" onClose={() => setEditor(null)} onSaved={setToast} />}
 

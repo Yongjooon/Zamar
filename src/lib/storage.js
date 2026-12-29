@@ -74,29 +74,10 @@ export async function loadEditorEntries(sunday, kind) {
   return { revision: before[versionField], entries: snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() })) };
 }
 
-export async function saveWeekEntries(sunday, kind, originalIds, revision, entries) {
+export async function saveWeekEntries(sunday, kind, revision, entries) {
   assertRetained(sunday);
   if (entries.length > MAX_ENTRIES) throw new Error('한 주차에는 최대 30개까지 등록할 수 있습니다.');
-  if (kind === 'songs') return apiRequest('/api/weeks', {
-    method: 'POST', authorized: true, data: { sunday, revision, entries },
-  });
-  const weekRef = doc(db, 'weeks', sunday);
-  const versionField = kind === 'positions' ? 'positionsRevision' : 'songsRevision';
-  const changedIds = new Set(entries.map(({ id }) => id));
-  return runTransaction(db, async (transaction) => {
-    const record = (await transaction.get(weekRef)).data();
-    if (!record || record[versionField] !== revision) {
-      throw new Error('다른 변경사항이 저장되었습니다. 편집을 닫고 목록을 다시 확인해 주세요.');
-    }
-    for (const id of originalIds) {
-      if (!changedIds.has(id)) transaction.delete(doc(weekRef, kind, id));
-    }
-    entries.forEach(({ id, ...fields }, order) => {
-      transaction.set(doc(weekRef, kind, id), { ...fields, order });
-    });
-    transaction.update(weekRef, {
-      [versionField]: revision + 1,
-      ...(kind === 'positions' ? { positionCount: entries.length } : {}),
-    });
+  return apiRequest('/api/weeks', {
+    method: 'POST', authorized: true, data: { kind, sunday, revision, entries },
   });
 }
