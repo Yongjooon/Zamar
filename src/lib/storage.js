@@ -76,7 +76,7 @@ export async function loadEditorEntries(sunday, kind) {
 
 export async function saveWeekEntries(sunday, kind, revision, entries) {
   assertRetained(sunday);
-  if (entries.length > MAX_ENTRIES) throw new Error('한 주차에는 최대 30개까지 등록할 수 있습니다.');
+  if (entries.length > MAX_ENTRIES + (kind === 'songs' ? 1 : 0)) throw new Error('포지션·찬양은 최대 30개, 결단찬양은 별도로 한 곡까지 등록할 수 있습니다.');
   return apiRequest('/api/weeks', {
     method: 'POST', authorized: true, data: { kind, sunday, revision, entries },
   });

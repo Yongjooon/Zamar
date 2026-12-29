@@ -4,10 +4,12 @@ import { loadEditorEntries, saveWeekEntries } from '../lib/storage.js';
 import { getVideoId, youtubeUrl } from '../lib/youtube.js';
 import { isCongregation, isSinger, positionRoster, resolveAssignees } from '../../shared/positions.js';
 import AssigneePicker from './AssigneePicker.jsx';
+import { isResponseSong, splitSetlist } from '../../shared/setlist.js';
 
 export default function WeekEditor({ sunday, kind, onClose, onSaved, embedded = false, onBusyChange, onDirtyChange, members = null, membersError = '' }) {
   const [source, setSource] = useState(null);
   const [rows, setRows] = useState([]);
+  const [responseSong, setResponseSong] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -18,9 +20,13 @@ export default function WeekEditor({ sunday, kind, onClose, onSaved, embedded = 
     loadEditorEntries(sunday, kind).then((data) => {
       if (!active) return;
       setSource(data);
-      setRows(data.entries.filter((row) => kind !== 'positions' || !isCongregation(row.role)).map((row) => kind === 'positions'
+      setRows(data.entries.filter((row) => kind === 'positions' ? !isCongregation(row.role) : !isResponseSong(row)).map((row) => kind === 'positions'
         ? { ...row }
         : { id: row.id, title: row.title, url: youtubeUrl(row.videoId) }));
+      if (kind === 'songs') {
+        const response = splitSetlist(data.entries).responseSong;
+        setResponseSong(response ? { id: response.id, title: response.title, url: youtubeUrl(response.videoId), section: 'response' } : null);
+      }
     }).catch((error) => {
       if (active) setError(error.message);
     });
@@ -47,6 +53,17 @@ export default function WeekEditor({ sunday, kind, onClose, onSaved, embedded = 
     onDirtyChange?.(true);
   }
 
+  function changeResponse(field, value) {
+    setResponseSong((current) => ({ ...current, [field]: value }));
+    onDirtyChange?.(true);
+  }
+
+  function addResponse() {
+    if (!source || busy || responseSong) return;
+    setResponseSong({ id: crypto.randomUUID(), title: '', url: '', section: 'response' });
+    onDirtyChange?.(true);
+  }
+
   function resetPositions() {
     setRows((current) => current.map((row) => ({ ...row, assigneeIds: [], assignees: [] })));
     setError('');
@@ -67,7 +84,7 @@ export default function WeekEditor({ sunday, kind, onClose, onSaved, embedded = 
     setBusy(true);
     onBusyChange?.(true);
     try {
-      const entries = rows.map((row) => {
+      const entries = [...rows, ...(!positions && responseSong ? [responseSong] : [])].map((row) => {
         if (positions) {
           const role = row.role.trim();
           const { ids, unresolved } = resolveAssignees(row, members);
@@ -81,7 +98,7 @@ export default function WeekEditor({ sunday, kind, onClose, onSaved, embedded = 
         const title = row.title.trim();
         const videoId = getVideoId(row.url);
         if (!title || !videoId) throw new Error('모든 곡의 제목과 올바른 YouTube 영상 링크를 입력해 주세요.');
-        return { id: row.id, title, videoId };
+        return { id: row.id, title, videoId, ...(isResponseSong(row) ? { section: 'response' } : {}) };
       });
       if (positions && new Set(entries.map(({ role }) => role)).size !== entries.length) {
         throw new Error('같은 이름의 포지션이 있습니다.');
@@ -121,7 +138,6 @@ export default function WeekEditor({ sunday, kind, onClose, onSaved, embedded = 
           <button className="ghostBtn dangerText" type="button" onClick={resetPositions} disabled={busy || !source}>포지션 초기화</button>
           <button className="primaryBtn" type="submit" disabled={saveDisabled}>{busy ? '저장 중…' : '저장'}</button>
         </div>}
-        {positions && <p className="weekHint">담당자를 선택해 배정하세요. 배정되지 않은 회원은 회중으로 자동 표시됩니다.</p>}
         {positions && membersError && <p className="formError" role="alert">{membersError}</p>}
         {notice && <p className="weekHint" role="status">{notice}</p>}
         {!source && !error && <p className="weekHint" role="status">편집할 목록을 불러오는 중…</p>}
@@ -148,6 +164,17 @@ export default function WeekEditor({ sunday, kind, onClose, onSaved, embedded = 
             </div>}
           </fieldset>
         ))}</div>
+        {!positions && <section className="responseEditor formStack" aria-labelledby="response-editor-heading">
+          <div className="sectionHead"><h3 id="response-editor-heading">결단찬양</h3>
+            {!responseSong && <button className="ghostBtn" type="button" onClick={addResponse} disabled={busy || !source}>결단찬양 추가</button>}
+          </div>
+          {responseSong ? <fieldset className="formStack editorRow" disabled={busy}>
+            <legend>결단찬양</legend>
+            <label>곡 제목<input className="input" value={responseSong.title} maxLength={120} required onChange={(event) => changeResponse('title', event.target.value)} /></label>
+            <label>YouTube 링크<input className="input" type="url" value={responseSong.url} maxLength={1000} autoCapitalize="none" required onChange={(event) => changeResponse('url', event.target.value)} /></label>
+            <div className="actionRow"><button className="ghostBtn" type="button" onClick={() => { setResponseSong(null); onDirtyChange?.(true); }}>빼기</button></div>
+          </fieldset> : <p className="weekHint">{!source ? '결단찬양을 불러오는 중…' : '등록된 결단찬양이 없습니다.'}</p>}
+        </section>}
         {positions && <section className="congregationPreview" aria-label="자동 배정 회중">
           <strong>회중 <small>자동 배정{congregation ? ` · ${congregation.assignees.length}명` : ''}</small></strong>
           <p>{membersError ? '회원 목록을 확인하지 못했습니다.' : congregation ? congregation.assignees.join(', ') || '모든 회원이 포지션에 배정되어 있어요.'

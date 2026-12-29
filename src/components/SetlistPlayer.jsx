@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadYouTubePlayer, youtubeUrl } from '../lib/youtube.js';
 import Icon from './Icon.jsx';
+import { splitSetlist } from '../../shared/setlist.js';
+
+function SongButton({ song, index, number = index + 1, selected, onPlay, label }) {
+  return <button className="songButton" type="button" aria-current={index === selected ? 'true' : undefined} onClick={() => onPlay(index)}>
+    <span className="songNumber">{String(number).padStart(2, '0')}</span>
+    <span className="songCopy"><span className="songTitle">{song.title}</span><small>{label}</small></span>
+    <span className="songIcon"><Icon name={index === selected ? 'music' : 'chevRight'} /></span>
+  </button>;
+}
 
 export default function SetlistPlayer({ songs, playlistKey }) {
+  const { songs: regularSongs, responseSong } = splitSetlist(songs);
   const host = useRef(null);
   const player = useRef(null);
   const selectedIndex = useRef(0);
@@ -72,16 +82,18 @@ export default function SetlistPlayer({ songs, playlistKey }) {
   return (
     <div className="setlistGrid">
       <section className="playlistSection" aria-label="찬양 목록">
-        <div className="songOverview"><strong>이번 주 {songs.length}곡</strong><span>예배 순서대로 확인해 보세요</span></div>
-        <ol className="card songList">
-          {songs.map((song, index) => <li key={song.id}>
-            <button className="songButton" type="button" aria-current={index === selected ? 'true' : undefined} onClick={() => play(index)}>
-              <span className="songNumber">{String(index + 1).padStart(2, '0')}</span>
-              <span className="songCopy"><span className="songTitle">{song.title}</span><small>이번 주 찬양</small></span>
-              <span className="songIcon"><Icon name={index === selected ? 'music' : 'chevRight'} /></span>
-            </button>
+        <div className="songOverview"><strong>이번 주 {regularSongs.length}곡</strong><span>예배 순서대로 확인해 보세요</span></div>
+        {regularSongs.length ? <ol className="card songList">
+          {regularSongs.map((song, index) => <li key={song.id}>
+            <SongButton song={song} index={index} selected={selected} onPlay={play} label="이번 주 찬양" />
           </li>)}
-        </ol>
+        </ol> : <p className="card padded weekHint">등록된 찬양이 없습니다.</p>}
+      </section>
+      <section className="responseSection" aria-label="결단찬양">
+        <div className="songOverview"><strong>결단찬양</strong>{responseSong && <span>1곡</span>}</div>
+        {responseSong ? <div className="card songList">
+          <SongButton song={responseSong} index={regularSongs.length} number={1} selected={selected} onPlay={play} label="결단찬양" />
+        </div> : <p className="card padded weekHint">등록된 결단찬양이 없습니다.</p>}
       </section>
       <section className="card playerCard" aria-label="YouTube 재생">
         <div className="videoFrame">

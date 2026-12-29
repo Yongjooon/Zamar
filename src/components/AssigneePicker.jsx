@@ -14,12 +14,11 @@ export default function AssigneePicker({ role, members, selected, unavailable, u
     <button className="input assigneeTrigger" type="button" disabled={disabled || !members}
       aria-label={(role || '포지션') + ' 담당자: ' + ([...names, ...unresolved].join(', ') || '선택 안 됨')}
       aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(true)}>
-      <span>{[...names, ...unresolved].join(', ') || (members ? '회원을 선택해 주세요' : '회원 목록을 불러오는 중…')}</span>
-      <Icon name="chevDown" />
+      <span className="assigneeNames">{[...names, ...unresolved].join(', ') || (members ? '미배정' : '회원 목록을 불러오는 중…')}</span>
+      <span className="assigneeAction">{names.length || unresolved.length ? '변경' : '선택'}</span>
     </button>
     {unresolved.length > 0 && <p className="formError">회원 확인 필요: {unresolved.join(', ')}. 선택을 초기화하거나 등록 회원을 다시 선택해 주세요.</p>}
     {open && <Modal id={id} title={(role || '포지션') + ' 담당자 선택'} className="assigneeDialog" onClose={() => setOpen(false)}>
-      <p className="weekHint">{multiple ? '담당자를 여러 명 선택할 수 있어요.' : '담당자를 한 명 선택해 주세요.'} 같은 사람을 다시 누르면 선택이 취소돼요.</p>
       <div className="assigneeOptions">
         {members.map((member) => {
           const checked = selected.includes(member.uid);

@@ -317,6 +317,34 @@ test('Firebase application accounts, Firestore rules, and repeatable seed', asyn
     assert.equal((await request(weeks, 'POST', { ...songSave, revision: 2, entries: [] }, adminToken)).status, 200);
     assert.equal((await models.db.doc('notificationEvents/songs-' + songSunday + '-3').get()).exists, false);
 
+    // Response songs are optional, limited to one, and saved atomically with the regular playlist.
+    const responseSunday = upcomingSunday(new Date(future + 28 * 86400000));
+    const responseWeek = models.db.doc('weeks/' + responseSunday);
+    await responseWeek.set({ sunday: responseSunday, positionCount: 0, positionsRevision: 0, songsRevision: 0 });
+    const responseSong = { id: 'response', title: '결단 테스트 곡', videoId: song.videoId, section: 'response' };
+    const responseSave = { sunday: responseSunday, revision: 0, entries: [responseSong, songSave.entries[0]] };
+    assert.equal((await request(weeks, 'POST', responseSave, token)).status, 403);
+    assert.equal((await request(weeks, 'POST', { ...responseSave, entries: [responseSong, { ...responseSong, id: 'second' }] }, adminToken)).status, 400);
+    assert.equal((await request(weeks, 'POST', { ...responseSave, entries: [{ ...responseSong, section: 'invalid' }] }, adminToken)).status, 400);
+    assert.equal((await request(weeks, 'POST', responseSave, adminToken)).status, 200);
+    const savedResponse = (await getDocFromServer(docFor(member, 'weeks', responseSunday, 'songs', 'response'))).data();
+    assert.equal(savedResponse.section, 'response');
+    assert.equal(savedResponse.order, 1);
+    assert.equal((await responseWeek.collection('songs').doc('song1').get()).data().order, 0);
+    assert.equal((await request(weeks, 'POST', { ...responseSave, revision: 1 }, adminToken)).status, 200);
+    assert.equal((await models.db.doc('notificationEvents/songs-' + responseSunday + '-2').get()).exists, false);
+    assert.equal((await request(weeks, 'POST', { ...responseSave, revision: 2, entries: [{ ...responseSong, title: '수정한 결단 테스트 곡' }, songSave.entries[0]] }, adminToken)).status, 200);
+    assert.equal((await models.db.doc('notificationEvents/songs-' + responseSunday + '-3').get()).exists, true);
+    assert.equal((await request(weeks, 'POST', { ...responseSave, revision: 3, entries: songSave.entries }, adminToken)).status, 200);
+    assert.equal((await responseWeek.collection('songs').doc('response').get()).exists, false);
+    assert.equal((await request(weeks, 'POST', { ...responseSave, revision: 4, entries: [responseSong] }, adminToken)).status, 200);
+    assert.equal((await responseWeek.collection('songs').get()).size, 1);
+    const regularThirty = Array.from({ length: 30 }, (_, index) => ({ ...songSave.entries[0], id: 'song-' + index }));
+    assert.equal((await request(weeks, 'POST', { ...responseSave, revision: 5, entries: [...regularThirty, responseSong] }, adminToken)).status, 200);
+    assert.equal((await responseWeek.collection('songs').get()).size, 31);
+    assert.equal((await request(weeks, 'POST', { ...responseSave, revision: 6, entries: [...regularThirty, { ...songSave.entries[0], id: 'extra-regular' }] }, adminToken)).status, 400);
+    assert.equal((await responseWeek.get()).data().songsRevision, 6);
+
     assert.equal((await request(notifications, 'GET')).status, 401);
     await Promise.all([ensureWeeklyReminder(models.db), ensureWeeklyReminder(models.db)]);
     const inbox = (await request(notifications, 'GET', null, token)).result;

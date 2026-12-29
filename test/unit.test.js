@@ -128,6 +128,35 @@ test('renders before the selected week or its entries have loaded', async () => 
     assert.match(assignmentEditor, /포지션 추가/);
     assert.match(assignmentEditor, /자동 배정 회중/);
     assert.doesNotMatch(assignmentEditor, /아직 배정 확인 전/);
+    assert.doesNotMatch(assignmentEditor, /담당자를 선택해 배정하세요/);
+    const { default: AssigneePicker } = await server.ssrLoadModule('/src/components/AssigneePicker.jsx');
+    const picker = renderToStaticMarkup(createElement(AssigneePicker, {
+      role: '피아노', members: [{ uid: 'one', name: '담당자' }], selected: ['one'], unresolved: [], unavailable: new Map(), onChange() {},
+    }));
+    assert.match(picker, /변경/);
+    assert.match(picker, /aria-haspopup="dialog"/);
+    assert.doesNotMatch(picker, /<svg/);
+    const { default: SetlistPage } = await server.ssrLoadModule('/src/pages/SetlistPage.jsx');
+    const regularSong = { id: 'song1', title: '일반 테스트 곡', videoId: 'M7lc1UVf-VE' };
+    const responseSong = { id: 'response', title: '결단 테스트 곡', videoId: 'M7lc1UVf-VE', section: 'response' };
+    const playlist = renderToStaticMarkup(createElement(SetlistPage, {
+      week: { sunday: '2027-01-03' }, result: { entries: [regularSong, responseSong] },
+    }));
+    assert.match(playlist, /이번 주 1곡/);
+    assert.match(playlist, /결단 테스트 곡/);
+    assert.ok(playlist.indexOf('aria-label="결단찬양"') > playlist.indexOf('이번 주 1곡'));
+    const responseOnly = renderToStaticMarkup(createElement(SetlistPage, {
+      week: { sunday: '2027-01-03' }, result: { entries: [responseSong] },
+    }));
+    assert.match(responseOnly, /<h2>결단 테스트 곡<\/h2>/);
+    const emptyPlaylist = renderToStaticMarkup(createElement(SetlistPage, {
+      week: { sunday: '2027-01-03' }, result: { entries: [] },
+    }));
+    assert.match(emptyPlaylist, /등록된 결단찬양이 없습니다/);
+    const songEditor = renderToStaticMarkup(createElement(WeekEditor, {
+      sunday: '2027-01-03', kind: 'songs', onClose() {}, onSaved() {},
+    }));
+    assert.match(songEditor, /결단찬양 추가/);
     const { default: NotificationsPanel } = await server.ssrLoadModule('/src/components/NotificationsPanel.jsx');
     const inbox = renderToStaticMarkup(createElement(NotificationsPanel, {
       feed: { notifications: [{ id: 'one', type: 'songs', title: '찬양 알림', body: '곡 확인', read: true, createdAt: Date.now() }], unreadCount: 0 },
