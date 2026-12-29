@@ -65,5 +65,5 @@ export function useNotifications(uid) {
     finally { setBusy(false); }
   }, [refresh]);
   const read = useCallback((id) => update('PATCH', id), [update]);
-  return { ...result, error, busy, refresh, read, readAll: () => update('PATCH', undefined, true), remove: (id) => update('DELETE', id), removeAll: () => update('DELETE', undefined, true) };
+  return { ...result, error, busy, read, readAll: () => update('PATCH', undefined, true), remove: (id) => update('DELETE', id), removeAll: () => update('DELETE', undefined, true) };
 }

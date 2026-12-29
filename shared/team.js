@@ -1,4 +1,3 @@
-export const TEAM_NAME = 'zamar';
 export const TEAM_TIME_ZONE = 'Asia/Seoul';
 export const POSITION_ROLES = [
   '인도자', '싱어', '피아노', '드럼', '신디', '일렉',

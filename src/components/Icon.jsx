@@ -2,7 +2,6 @@ const paths = {
   positions: 'M8 5H5v14h14V5h-3M9 4h6v3H9zM9 11h6m-6 4h6',
   music: 'M9 17V6l12-2v11M9 17a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3Zm12-2a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3Z',
   chat: 'M20 11.5a7.5 7.5 0 0 1-7.5 7.5H8l-4 2v-5a7.5 7.5 0 0 1 6.5-11.3h2a7.5 7.5 0 0 1 7.5 6.8ZM8 12h8',
-  calendar: 'M5 6h14a1 1 0 0 1 1 1v12H4V7a1 1 0 0 1 1-1Zm-1 4h16M8 4v4m8-4v4m-7 7h.01m3 0h.01m3 0h.01',
   mic: 'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0Zm-3 5a6 6 0 0 0 12 0m-6 6v4m-3 0h6',
   conductor: 'M12 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4ZM9 20v-8l-4 2-2-4m12 10v-8l4-2V7m0 0 3-4',
   piano: 'M3 5h18v14H3zM7 5v7h2V5m3 0v7h2V5m3 0v7h2V5M8 12v7m5-7v7m5-7v7',

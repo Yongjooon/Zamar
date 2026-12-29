@@ -47,7 +47,6 @@
 .weekLabelBtn svg { width: 14px; height: 14px; color: var(--muted); }
 .weekNav { display: flex; align-items: center; gap: 0; }
 .weekNav .iconBtn { width: 32px; height: 42px; }
-.weekActions { justify-content: flex-end; }
 .myPositionCard { position: relative; min-height: 98px; overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
 .myPositionContent { padding: 17px; padding-right: 34%; position: relative; z-index: 1; }
 .myPositionContent > p { font-size: 12px; color: var(--muted); margin-bottom: 9px; }

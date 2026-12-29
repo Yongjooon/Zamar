@@ -26,7 +26,7 @@ function WeekPicker({ weeks, weekIndex, onSelect, onClose }) {
   );
 }
 
-export default function WeekToolbar({ weeks, weekIndex, selectedSunday, onSelectWeek, children }) {
+export default function WeekToolbar({ weeks, weekIndex, selectedSunday, onSelectWeek }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const week = weeks[weekIndex];
   const date = week?.sunday ?? selectedSunday;
@@ -52,7 +52,6 @@ export default function WeekToolbar({ weeks, weekIndex, selectedSunday, onSelect
             disabled={nextIndex < 0 || nextIndex >= weeks.length} onClick={() => onSelectWeek(nextIndex)}><Icon name="chevRight" /></button>
         </div>
       </div>
-      {children && <div className="actionRow weekActions">{children}</div>}
       {pickerOpen && <WeekPicker weeks={weeks} weekIndex={weekIndex} onSelect={onSelectWeek} onClose={() => setPickerOpen(false)} />}
     </div>
   );

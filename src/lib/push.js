@@ -4,7 +4,7 @@ import { apiRequest } from './session.js';
 import { showPushMessage } from '../../shared/push-message.js';
 
 const storageKey = (uid) => 'zamar.push.' + uid;
-export const pushConfigured = Boolean(import.meta.env.VITE_FIREBASE_VAPID_KEY && import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID);
+const pushConfigured = Boolean(import.meta.env.VITE_FIREBASE_VAPID_KEY && import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID);
 
 export function savedPushToken(uid) {
   try { return localStorage.getItem(storageKey(uid)); } catch { return null; }
