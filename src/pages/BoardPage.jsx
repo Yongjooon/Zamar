@@ -196,7 +196,9 @@ export default function BoardPage({ now, onToast, postId }) {
       </section>
 
       <div className="boardWriteAction">
+        <div className="boardWriteIntro"><Icon name="chat" /><h2>마음을 나누는 공간</h2><p>이름 없이 남기는 짧은 이야기.<br />따뜻한 한마디로 서로를 응원해요.</p></div>
         <a className="primaryBtn" href="#/board/write"><Icon name="edit" />작성하기</a>
+        <p className="boardWriteNotice"><Icon name="clock" />글과 댓글은 게시글 작성 한 달 뒤 함께 자동 삭제됩니다.</p>
       </div>
 
       {deleteId && (

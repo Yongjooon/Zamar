@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { signOut } from 'firebase/auth';
 import './App.css';
+import './Responsive.css';
 
 import AppShell from './components/AppShell.jsx';
 import NotificationsPanel from './components/NotificationsPanel.jsx';
@@ -9,6 +10,7 @@ import Toast from './components/Toast.jsx';
 import PositionsEditor from './components/PositionsEditor.jsx';
 import WeekEditor from './components/WeekEditor.jsx';
 import WeekToolbar from './components/WeekToolbar.jsx';
+import WeekOverview from './components/WeekOverview.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import AccountPage from './pages/AccountPage.jsx';
 import BoardPage from './pages/BoardPage.jsx';
@@ -150,9 +152,10 @@ function TeamApp({ uid, profile, requestedRoute, theme, onToggleTheme }) {
   const { title, description } = pages[route];
 
   return (
-    <AppShell teamName={team?.teamName ?? 'Zamar'} profile={profile} route={route === 'boardWrite' ? 'board' : route}
+    <AppShell teamName={team?.teamName ?? 'Zamar'} profile={profile} route={route === 'boardWrite' ? 'board' : route} pageTitle={title}
       contentHandlers={weeklyPage && !activeEditor ? swipeHandlers : undefined}
       unreadCount={feed.unreadCount} onOpenNotifications={() => setNotificationsOpen(true)} onNavigate={() => setEditor(null)}>
+      <div className="pageHeading">
       <header className="pageHeader">
         <div>
         <h1>{activeEditor ? route === 'positions' ? '배정 편집' : title + ' 편집' : title}</h1>
@@ -162,6 +165,8 @@ function TeamApp({ uid, profile, requestedRoute, theme, onToggleTheme }) {
           <Icon name="edit" />{route === 'positions' ? '배정 편집' : '곡 편집'}
         </button>}
       </header>
+      {team && weeks && weeklyPage && !activeEditor && <WeekToolbar weeks={weeks} weekIndex={weekIndex} selectedSunday={selectedSunday} onSelectWeek={selectWeek} />}
+      </div>
       {needsTeam && error && <p className="statusBanner formError" role="alert">{error}</p>}
       {needsTeam && (!team || !weeks) && !error && <p className="statusBanner weekHint" role="status">팀 정보를 불러오는 중…</p>}
       {needsTeam && weeks && isSunday(selectedSunday) && selectedIndex < 0 && <p className="statusBanner weekHint" role="status">
@@ -171,9 +176,8 @@ function TeamApp({ uid, profile, requestedRoute, theme, onToggleTheme }) {
       {team && weeks && weeklyPage && !activeEditor && (
         <div className="weekViewport">
           <div className="weekSlide" ref={weekSlideRef}>
-            <WeekToolbar weeks={weeks} weekIndex={weekIndex} selectedSunday={selectedSunday} onSelectWeek={selectWeek} />
             {route === 'positions'
-              ? <PositionsPage week={week} result={result} profile={profile} uid={uid} members={memberResult.members} membersError={memberResult.error} />
+              ? <div className="positionsLayout"><div className="positionsMain"><PositionsPage week={week} result={result} profile={profile} uid={uid} members={memberResult.members} membersError={memberResult.error} /></div><WeekOverview week={week} /></div>
               : <SetlistPage key={week?.sunday} week={week} result={result} />}
           </div>
         </div>

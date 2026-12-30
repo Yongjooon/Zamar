@@ -43,16 +43,16 @@ export default function PositionsPage({ week, result, profile, uid, members = nu
         {groups.map(([id, label, icon]) => {
           const roles = positions.filter((position) => position.group === id);
           if (!roles.length) return null;
-          return <section className="rosterGroup" key={id} aria-label={label}>
+          return <section className={'rosterGroup rosterGroup--' + id} key={id} aria-label={label}>
             <h3 className="groupTitle">{icon && <Icon name={icon} />}{label}</h3>
             {['lead', 'vocal', 'congregation'].includes(id) ? <div className="namesOnly">
               {roles.flatMap((role) => role.people).length ? roles.flatMap((role) => role.people).map((person, index) => <span key={(person.uid || person.name) + index}>
                 {person.name}{isMe(person) && <small className="myMark">나</small>}</span>) : id === 'congregation' ? <span className="weekHint">회중 없음</span> : <EmptyRole />}
-            </div> : roles.map((position) => <div className="rosterRole" key={position.id}>
+            </div> : <div className="rosterRoles">{roles.map((position) => <div className="rosterRole" key={position.id}>
               <span className="roleLabel"><Icon name={position.icon} />{position.role}</span>
               <span className="rolePeople">{position.people.length ? position.people.map((person, index) => <span key={(person.uid || person.name) + index}>
                 {person.name}{isMe(person) && <small className="myMark">나</small>}</span>) : <EmptyRole />}</span>
-            </div>)}
+            </div>)}</div>}
           </section>;
         })}
       </div> : <div className={'card empty' + (result?.error ? ' formError' : '')} role={result?.error ? 'alert' : 'status'}>
