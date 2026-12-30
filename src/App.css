@@ -94,14 +94,14 @@
 .dateIconButton svg { width: 19px; height: 19px; }
 .positionEditorActions { justify-content: flex-end; }
 .positionEditorActions .ghostBtn, .positionEditorActions .primaryBtn { padding-inline: 11px; }
-.positionEditorActions > .primaryBtn { flex: 1; min-width: 100px; }
-.positionEditorFooter > .primaryBtn { flex: 1; min-width: 120px; }
+.positionEditorActions > .primaryBtn { min-width: 84px; }
+.positionEditorFooter > .primaryBtn { min-width: 120px; }
 .assigneePicker { display: grid; gap: 7px; min-width: 0; }
 .assigneeLabel { font-size: 12px; font-weight: 550; }
 .assigneeLabel small { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 5px; }
-.assigneeTrigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; border-color: var(--accent); background: var(--accent-soft); }
+.assigneeTrigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
 .assigneeNames { flex: 1; overflow-wrap: anywhere; }
-.assigneeAction { flex: none; padding: 4px 9px; border-radius: 7px; background: var(--surface); color: var(--accent); font-size: 11px; font-weight: 650; white-space: nowrap; }
+.assigneeAction { flex: none; color: var(--muted); font-size: 12px; font-weight: 550; white-space: nowrap; }
 .assigneeOptions { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
 .assigneeOptions > .weekHint { padding: 15px; }
 .assigneeOption { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 46px; padding: 10px 12px; text-align: left; font-size: 13px; }
